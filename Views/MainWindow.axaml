@@ -9,6 +9,7 @@
         CanResize="False"
         WindowStartupLocation="CenterScreen"
         Background="#121212"
+        Icon="/Assets/maqloub.ico"
         x:Class="Maqloub.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="Maqloub">

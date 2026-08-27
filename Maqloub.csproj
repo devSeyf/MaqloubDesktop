@@ -5,6 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+	  <ApplicationIcon>Assets\maqloub.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

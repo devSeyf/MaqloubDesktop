@@ -19,7 +19,7 @@
     <TrayIcon.Icons>
         <TrayIcons>
             <TrayIcon
-                Icon="/Assets/kitchen-pack.png"
+                Icon="/Assets/maqloub.ico"
                 ToolTipText="Maqloub"
                 Clicked="OpenWindow_OnClick">
 
