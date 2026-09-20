@@ -24,25 +24,23 @@
                 Clicked="OpenWindow_OnClick">
 
                 <TrayIcon.Menu>
-                    <NativeMenu>
-                        <NativeMenuItem
-                            Header="Open Maqloub "
-                            Click="OpenWindow_OnClick" />
+            <NativeMenu>
 
-                        <NativeMenuItem
-                            Header="Final exit"
-                            Click="ExitApplication_OnClick" />
+                    <NativeMenuItem
+                        Header="Settings"
+                        Click="OpenSettings_OnClick" />
 
-                        <NativeMenuItem
-                            Header="Settings"
-                            Click="OpenSettings_OnClick" />
+                    <NativeMenuItem
+                        Header="Reset Settings"
+                        Click="ResetSettings_OnClick" />
 
-                        <NativeMenuItem
-                            Header="Reset Settings"
-                            Click="ResetSettings_OnClick" />
+                    <NativeMenuItemSeparator />
 
+                    <NativeMenuItem
+                        Header="Exit Maqloub"
+                        Click="ExitApplication_OnClick" />
 
-                    </NativeMenu>
+                </NativeMenu>
 
 
                 </TrayIcon.Menu>
@@ -53,3 +51,7 @@
 
 
 </Application>
+
+
+
+

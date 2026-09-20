@@ -44,12 +44,30 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        LoadSettings();
+        
         _globalHotkeyService.HotkeyPressed += GlobalHotkeyService_HotkeyPressed;
 
 
         Closing += MainWindow_Closing;
     }
+
+
+
+    private bool _startupInitialized;
+
+    private void MainWindow_Opened(object? sender, EventArgs e)
+    {
+        if (_startupInitialized)
+            return;
+
+        _startupInitialized = true;
+
+        LoadSettings();
+    }
+
+
+
+
 
     // This method is called when the global hotkey is pressed. It performs the following steps:
     private async void GlobalHotkeyService_HotkeyPressed()
@@ -92,6 +110,22 @@ public partial class MainWindow : Window
         Debug.WriteLine("Clipboard restored.");
 
     }
+
+
+
+    public void ShowSettingsWindow()
+    {
+        Opacity = 1;
+        ShowInTaskbar = true;
+        WindowState = WindowState.Normal;
+
+        Show();
+        Activate();
+
+        Debug.WriteLine("Settings window shown.");
+    }
+
+
     private async void StartButton_Click(
        object? sender,
        RoutedEventArgs e)

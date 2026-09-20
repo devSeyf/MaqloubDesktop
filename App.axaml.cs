@@ -13,6 +13,7 @@ namespace Maqloub;
 
 public partial class App : Application
 {
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -43,18 +44,11 @@ public partial class App : Application
     private void OpenWindow_OnClick(object? sender, EventArgs e)
     {
         if (ApplicationLifetime
-                is not IClassicDesktopStyleApplicationLifetime desktop ||
-            desktop.MainWindow is not MainWindow mainWindow)
+                is IClassicDesktopStyleApplicationLifetime desktop &&
+            desktop.MainWindow is MainWindow mainWindow)
         {
-            return;
+            mainWindow.ShowSettingsWindow();
         }
-
-        Dispatcher.UIThread.Post(() =>
-        {
-            mainWindow.Show();
-            mainWindow.WindowState = WindowState.Normal;
-            mainWindow.Activate();
-        });
     }
 
     // This method is called when the "Exit Application" button is clicked.
