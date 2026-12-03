@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="Maqloub.csproj" />
+  <Project Path="Maqloub.Tests/Maqloub.Tests.csproj" />
 </Solution>

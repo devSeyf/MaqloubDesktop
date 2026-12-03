@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Width="420"
-        Height="660"
+        SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterScreen"
         Background="#121212"
@@ -48,6 +48,64 @@
                         HorizontalAlignment="Center"/>
 
                 </StackPanel>
+
+                <!-- Shown only when there are no saved settings yet -->
+                <Border
+                    x:Name="WelcomePanel"
+                    IsVisible="False"
+                    Background="#2A2650"
+                    BorderBrush="#6C63FF"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="14">
+                    <StackPanel Spacing="4">
+                        <TextBlock
+                            Text="Welcome!"
+                            FontSize="15"
+                            FontWeight="Bold"
+                            Foreground="White"/>
+                        <TextBlock
+                            Text="We picked defaults for you. Review them and press Save &amp; Run to start."
+                            FontSize="13"
+                            Foreground="#D0CCFF"
+                            TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <Border
+                    Background="#252525"
+                    CornerRadius="12"
+                    Padding="14">
+                    <StackPanel Spacing="6">
+                        <TextBlock
+                            Text="How it works"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Foreground="#E5E5E5"/>
+                        <TextBlock
+                            Text="1.  Select text typed on the wrong layout"
+                            FontSize="13"
+                            Foreground="#AFAFAF"
+                            TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock
+                                Text="2.  Press "
+                                FontSize="13"
+                                Foreground="#AFAFAF"/>
+                            <TextBlock
+                                x:Name="HowToShortcutRun"
+                                Text="your shortcut"
+                                FontSize="13"
+                                FontWeight="Bold"
+                                Foreground="#A9A4FF"/>
+                        </StackPanel>
+                        <TextBlock
+                            Text="3.  lvpfh  becomes  مرحبا"
+                            FontSize="13"
+                            Foreground="#AFAFAF"
+                            TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
 
                 <StackPanel Spacing="8">
 
@@ -119,7 +177,7 @@
                         BorderThickness="1"
                         FontSize="14"
                         IsReadOnly="True"
-                        PlaceholderText="Press Ctrl, Alt or Shift with a key"
+                        PlaceholderText="Click here, then press your shortcut"
                         HorizontalContentAlignment="Center"
                         VerticalContentAlignment="Center"
                         KeyDown="ShortcutTextBox_KeyDown"/>

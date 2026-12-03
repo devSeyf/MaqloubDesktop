@@ -105,21 +105,34 @@ public sealed class WindowsGlobalHotkeyService
         return result;
     }
 
+    public static bool IsSupportedKey(Key key) => ConvertKey(key) != 0;
+
+    // Converts an Avalonia key to a Windows virtual-key code. Returns 0 if unsupported.
     private static uint ConvertKey(Key key)
     {
-        var keyName = key.ToString();
+        if (key is >= Key.A and <= Key.Z)
+            return (uint)('A' + (key - Key.A));
 
-        if (keyName.Length == 1 && char.IsLetter(keyName[0]))
-            return char.ToUpperInvariant(keyName[0]);
+        if (key is >= Key.D0 and <= Key.D9)
+            return (uint)('0' + (key - Key.D0));
 
-        if (keyName.Length == 2 &&
-            keyName[0] == 'D' &&
-            char.IsDigit(keyName[1]))
+        if (key is >= Key.F1 and <= Key.F24)
+            return (uint)(0x70 + (key - Key.F1));
+
+        if (key is >= Key.NumPad0 and <= Key.NumPad9)
+            return (uint)(0x60 + (key - Key.NumPad0));
+
+        return key switch
         {
-            return keyName[1];
-        }
-
-        return 0;
+            Key.Space => 0x20,
+            Key.Pause => 0x13,
+            Key.Insert => 0x2D,
+            Key.Home => 0x24,
+            Key.End => 0x23,
+            Key.PageUp => 0x21,
+            Key.PageDown => 0x22,
+            _ => 0
+        };
     }
 
     public bool CheckPlatformAndShortcut(Key key, KeyModifiers modifiers)

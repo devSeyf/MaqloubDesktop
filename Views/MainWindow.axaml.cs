@@ -54,6 +54,9 @@ public partial class MainWindow : Window
 
     private bool _startupInitialized;
 
+    private const Key DefaultShortcutKey = Key.Space;
+    private const KeyModifiers DefaultShortcutModifiers = KeyModifiers.Control | KeyModifiers.Shift;
+
     private void MainWindow_Opened(object? sender, EventArgs e)
     {
         if (_startupInitialized)
@@ -292,14 +295,19 @@ public partial class MainWindow : Window
 
         Debug.WriteLine("Settings saved successfully.");
 
+        _savedSettings = settings;
+        WelcomePanel.IsVisible = false;
+
         ShowStatus(
-            "Saved. Maqloub is running in the background.",
+            "Saved! Maqloub is now running in the system tray (next to the clock). " +
+            "Click its icon any time to change settings.",
             Brushes.LightGreen);
 
         Debug.WriteLine(
             "Maqloub is now running in the background.");
 
-        await Task.Delay(900);
+        // Give the user time to read where the app went.
+        await Task.Delay(2500);
 
         Hide();
     }
@@ -314,27 +322,74 @@ public partial class MainWindow : Window
             return;
         }
 
+        e.Handled = true;
+
         if (e.KeyModifiers == KeyModifiers.None)
         {
-            ShortcutTextBox.Text = "استخدم Ctrl أو Alt أو Shift";
-            Debug.WriteLine("Shortcut must contain a modifier.");
-
-            e.Handled = true;
+            ShowStatus("A shortcut must include Ctrl, Alt, Shift or Win.", Brushes.OrangeRed);
             return;
         }
 
+        if (!WindowsGlobalHotkeyService.IsSupportedKey(e.Key))
+        {
+            ShowStatus(
+                "Use a letter, number, Space, F1-F24 or a navigation key.",
+                Brushes.OrangeRed);
+            return;
+        }
+
+        StatusTextBlock.IsVisible = false;
         _selectedShortcutKey = e.Key;
         _selectedShortcutModifiers = e.KeyModifiers;
 
-        var shortcut = $"{_selectedShortcutModifiers} + {_selectedShortcutKey}";
+        UpdateShortcutDisplay();
+
+        Debug.WriteLine($"Selected shortcut: {ShortcutTextBox.Text}");
+    }
+
+    // Shows the chosen shortcut in the text box and in the "How it works" steps.
+    private void UpdateShortcutDisplay()
+    {
+        var shortcut = _selectedShortcutKey is null || _selectedShortcutModifiers == KeyModifiers.None
+            ? string.Empty
+            : FormatShortcut(_selectedShortcutModifiers, _selectedShortcutKey.Value);
 
         ShortcutTextBox.Text = shortcut;
+        HowToShortcutRun.Text = shortcut.Length > 0 ? shortcut : "your shortcut";
+    }
 
-        Debug.WriteLine($"Selected shortcut: {shortcut}");
+    private static string FormatShortcut(KeyModifiers modifiers, Key key)
+    {
+        var parts = new System.Collections.Generic.List<string>();
 
-        e.Handled = true;
+        if (modifiers.HasFlag(KeyModifiers.Control)) parts.Add("Ctrl");
+        if (modifiers.HasFlag(KeyModifiers.Alt)) parts.Add("Alt");
+        if (modifiers.HasFlag(KeyModifiers.Shift)) parts.Add("Shift");
+        if (modifiers.HasFlag(KeyModifiers.Meta)) parts.Add("Win");
 
+        parts.Add(key switch
+        {
+            >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
+            >= Key.NumPad0 and <= Key.NumPad9 => "Num " + (key - Key.NumPad0),
+            Key.PageUp => "Page Up",
+            Key.PageDown => "Page Down",
+            _ => key.ToString()
+        });
 
+        return string.Join(" + ", parts);
+    }
+
+    // Pre-fills sensible defaults and shows the welcome steps when there are no saved settings.
+    private void ApplyFirstRunDefaults()
+    {
+        SelectComboBoxItem(FirstLanguageComboBox, "Arabic");
+        SelectComboBoxItem(SecondLanguageComboBox, "English");
+
+        _selectedShortcutKey = DefaultShortcutKey;
+        _selectedShortcutModifiers = DefaultShortcutModifiers;
+        UpdateShortcutDisplay();
+
+        WelcomePanel.IsVisible = true;
     }
 
 
@@ -388,7 +443,8 @@ public partial class MainWindow : Window
         }
         else
         {
-            Debug.WriteLine("No saved settings found.");
+            Debug.WriteLine("No saved settings found. Showing first-run setup.");
+            ApplyFirstRunDefaults();
         }
 
     }
@@ -423,12 +479,7 @@ public partial class MainWindow : Window
             _selectedShortcutModifiers = modifiers;
         }
 
-        if (_selectedShortcutKey is not null &&
-    _selectedShortcutModifiers != KeyModifiers.None)
-        {
-            ShortcutTextBox.Text =
-                $"{_selectedShortcutModifiers} + {_selectedShortcutKey}";
-        }
+        UpdateShortcutDisplay();
 
         StartWithWindowsCheckBox.IsChecked =
     _savedSettings.StartWithWindows;
@@ -579,15 +630,10 @@ public partial class MainWindow : Window
         _firstLanguage = string.Empty;
         _secondLanguage = string.Empty;
 
-        _selectedShortcutKey = null;
-        _selectedShortcutModifiers = KeyModifiers.None;
-
-        FirstLanguageComboBox.SelectedItem = null;
-        SecondLanguageComboBox.SelectedItem = null;
-
-        ShortcutTextBox.Text = string.Empty;
         StartWithWindowsCheckBox.IsChecked = false;
         StatusTextBlock.IsVisible = false;
+
+        ApplyFirstRunDefaults();
 
         Show();
         Activate();
