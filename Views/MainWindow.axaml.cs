@@ -9,9 +9,7 @@ using Avalonia.Media;
 using Maqloub.Models;
 using Maqloub.Services;
 using System;
-using System.Security.AccessControl;
 using System.Threading.Tasks;
-using Tmds.DBus.Protocol;
 
 public partial class MainWindow : Window
 {
@@ -48,6 +46,7 @@ public partial class MainWindow : Window
         _globalHotkeyService.HotkeyPressed += GlobalHotkeyService_HotkeyPressed;
 
 
+        Opened += MainWindow_Opened;
         Closing += MainWindow_Closing;
     }
 
@@ -70,45 +69,106 @@ public partial class MainWindow : Window
 
 
     // This method is called when the global hotkey is pressed. It performs the following steps:
+    // Prevents two conversions from overlapping when the hotkey is pressed quickly.
+    private bool _isConverting;
+
     private async void GlobalHotkeyService_HotkeyPressed()
     {
-        await Task.Delay(200);
-
-        var clipboard = Clipboard;
-
-        await _clipboardService.SaveAsync(clipboard);
-
-        var copySent = _keyboardService.SendCopyShortcut();
-
-        if (!copySent)
-            return;
-        await Task.Delay(200);
-        var selectedText = await Clipboard.TryGetTextAsync();
-
-
-        if (string.IsNullOrWhiteSpace(selectedText))
+        if (_isConverting)
         {
-            Debug.WriteLine("No selected text was copied.");
+            Debug.WriteLine("Conversion already in progress. Ignored.");
             return;
         }
 
-        var convertedText = _layoutConverter.Convert(selectedText, _firstLanguage, _secondLanguage);
-        Debug.WriteLine($"Original text: {selectedText}");
-        Debug.WriteLine($"Converted text: {convertedText}");
+        var clipboard = Clipboard;
 
-        // Place the converted text in the clipboard
-        await Clipboard.SetTextAsync(convertedText);
-        Debug.WriteLine($"Converted text placed in clipboard: {convertedText}");
-        await Task.Delay(150);
-        var pasteSent = _keyboardService.SendPasteShortcut();
-        Debug.WriteLine($"Paste shortcut sent: {pasteSent}");
+        if (clipboard is null)
+        {
+            Debug.WriteLine("Clipboard is not available.");
+            return;
+        }
 
-        await Task.Delay(300);
+        _isConverting = true;
+        var clipboardSaved = false;
 
-        await _clipboardService.RestoreAsync(clipboard);
+        try
+        {
+            // Wait until the user releases the hotkey modifiers,
+            // otherwise Ctrl+C may become Ctrl+Alt+C, etc.
+            if (!await _keyboardService.WaitForModifiersReleasedAsync(TimeSpan.FromSeconds(2)))
+            {
+                Debug.WriteLine("Modifiers still held. Conversion cancelled.");
+                return;
+            }
 
-        Debug.WriteLine("Clipboard restored.");
+            await _clipboardService.SaveAsync(clipboard);
+            clipboardSaved = true;
 
+            // Clear the clipboard so we can tell whether Ctrl+C actually copied a selection.
+            await clipboard.ClearAsync();
+
+            if (!_keyboardService.SendCopyShortcut())
+                return;
+
+            var selectedText = await WaitForClipboardTextAsync(clipboard, TimeSpan.FromMilliseconds(600));
+
+            if (string.IsNullOrWhiteSpace(selectedText))
+            {
+                Debug.WriteLine("No selected text was copied.");
+                return;
+            }
+
+            var convertedText = _layoutConverter.Convert(selectedText, _firstLanguage, _secondLanguage);
+            Debug.WriteLine($"Original text: {selectedText}");
+            Debug.WriteLine($"Converted text: {convertedText}");
+
+            await clipboard.SetTextAsync(convertedText);
+            await Task.Delay(100);
+
+            var pasteSent = _keyboardService.SendPasteShortcut();
+            Debug.WriteLine($"Paste shortcut sent: {pasteSent}");
+
+            // Give the target app time to read the clipboard before restoring it.
+            await Task.Delay(300);
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Conversion failed: {exception}");
+        }
+        finally
+        {
+            if (clipboardSaved)
+            {
+                try
+                {
+                    await _clipboardService.RestoreAsync(clipboard);
+                    Debug.WriteLine("Clipboard restored.");
+                }
+                catch (Exception exception)
+                {
+                    Debug.WriteLine($"Clipboard restore failed: {exception}");
+                }
+            }
+
+            _isConverting = false;
+        }
+    }
+
+    private static async Task<string?> WaitForClipboardTextAsync(IClipboard clipboard, TimeSpan timeout)
+    {
+        var stopwatch = Stopwatch.StartNew();
+
+        while (stopwatch.Elapsed < timeout)
+        {
+            await Task.Delay(40);
+
+            var text = await clipboard.TryGetTextAsync();
+
+            if (!string.IsNullOrEmpty(text))
+                return text;
+        }
+
+        return null;
     }
 
 
@@ -217,7 +277,18 @@ public partial class MainWindow : Window
             StartWithWindows = startWithWindows
         };
 
-        await _settingsService.SaveAsync(settings);
+        try
+        {
+            await _settingsService.SaveAsync(settings);
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Saving settings failed: {exception}");
+            ShowStatus(
+                "Shortcut is active, but settings could not be saved.",
+                Brushes.OrangeRed);
+            return;
+        }
 
         Debug.WriteLine("Settings saved successfully.");
 
@@ -293,6 +364,18 @@ public partial class MainWindow : Window
 
     //Loads saved application settings from the settings file
     private async void LoadSettings()
+    {
+        try
+        {
+            await LoadSettingsAsync();
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Loading settings failed: {exception}");
+        }
+    }
+
+    private async Task LoadSettingsAsync()
     {
         _savedSettings = await _settingsService.LoadAsync();
 

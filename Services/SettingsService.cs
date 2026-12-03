@@ -38,7 +38,16 @@ public sealed class SettingsService
         if (!File.Exists(_filePath))
             return null;
 
-        var json = await File.ReadAllTextAsync(_filePath);
-        return JsonSerializer.Deserialize<AppSettings>(json);
+        try
+        {
+            var json = await File.ReadAllTextAsync(_filePath);
+            return JsonSerializer.Deserialize<AppSettings>(json);
+        }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // A corrupt or unreadable settings file should not crash the app.
+            System.Diagnostics.Debug.WriteLine($"Failed to load settings: {exception.Message}");
+            return null;
+        }
     }
 }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 namespace Maqloub.Services;
 
@@ -20,6 +21,43 @@ public sealed class WindowsKeyboardService
         uint inputCount,
         Input[] inputs,
         int inputSize);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int virtualKey);
+
+    // Shift, Ctrl, Alt, Left Win, Right Win
+    private static readonly int[] ModifierKeys = { 0x10, 0x11, 0x12, 0x5B, 0x5C };
+
+    private static bool AnyModifierPressed()
+    {
+        foreach (var key in ModifierKeys)
+        {
+            if ((GetAsyncKeyState(key) & 0x8000) != 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    // Waits until the user releases the hotkey modifiers, so our Ctrl+C / Ctrl+V
+    // is not combined with keys the user is still holding (e.g. Ctrl+Alt+C).
+    public async Task<bool> WaitForModifiersReleasedAsync(TimeSpan timeout)
+    {
+        if (!OperatingSystem.IsWindows())
+            return true;
+
+        var stopwatch = Stopwatch.StartNew();
+
+        while (AnyModifierPressed())
+        {
+            if (stopwatch.Elapsed > timeout)
+                return false;
+
+            await Task.Delay(15);
+        }
+
+        return true;
+    }
 
     public bool SendCopyShortcut()
     {
