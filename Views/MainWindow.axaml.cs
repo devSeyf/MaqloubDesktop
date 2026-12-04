@@ -46,26 +46,14 @@ public partial class MainWindow : Window
         _globalHotkeyService.HotkeyPressed += GlobalHotkeyService_HotkeyPressed;
 
 
-        Opened += MainWindow_Opened;
         Closing += MainWindow_Closing;
     }
 
 
 
-    private bool _startupInitialized;
-
     private const Key DefaultShortcutKey = Key.Space;
     private const KeyModifiers DefaultShortcutModifiers = KeyModifiers.Control | KeyModifiers.Shift;
 
-    private void MainWindow_Opened(object? sender, EventArgs e)
-    {
-        if (_startupInitialized)
-            return;
-
-        _startupInitialized = true;
-
-        LoadSettings();
-    }
 
 
 
@@ -74,6 +62,9 @@ public partial class MainWindow : Window
     // This method is called when the global hotkey is pressed. It performs the following steps:
     // Prevents two conversions from overlapping when the hotkey is pressed quickly.
     private bool _isConverting;
+
+    private string? _lastConversionInput;
+    private string? _lastConversionOutput;
 
     private async void GlobalHotkeyService_HotkeyPressed()
     {
@@ -121,7 +112,14 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var convertedText = _layoutConverter.Convert(selectedText, _firstLanguage, _secondLanguage);
+            // Pressing the shortcut again on our own output restores the exact original text.
+            // (Converting back isn't always exact: "لا" can come from the B key or from G then H.)
+            var convertedText = selectedText == _lastConversionOutput && _lastConversionInput is not null
+                ? _lastConversionInput
+                : _layoutConverter.Convert(selectedText, _firstLanguage, _secondLanguage);
+
+            _lastConversionInput = selectedText;
+            _lastConversionOutput = convertedText;
             Debug.WriteLine($"Original text: {selectedText}");
             Debug.WriteLine($"Converted text: {convertedText}");
 
@@ -264,12 +262,18 @@ public partial class MainWindow : Window
         var startWithWindows =
             StartWithWindowsCheckBox.IsChecked == true;
 
-        var startupUpdated = startWithWindows
-            ? _startupService.Enable()
-            : _startupService.Disable();
+        var startupResult = await _startupService.SetEnabledAsync(startWithWindows);
 
-        Debug.WriteLine(
-            $"Windows startup updated: {startupUpdated}");
+        var startupWarning = startupResult switch
+        {
+            StartupResult.BlockedByUser =>
+                " Note: startup is turned off in Task Manager > Startup apps. Turn it on there.",
+            StartupResult.BlockedByPolicy =>
+                " Note: your organization doesn't allow Maqloub to start with Windows.",
+            StartupResult.Failed when startWithWindows =>
+                " Note: couldn't set Maqloub to start with Windows.",
+            _ => string.Empty
+        };
 
         var settings = new AppSettings
         {
@@ -300,8 +304,8 @@ public partial class MainWindow : Window
 
         ShowStatus(
             "Saved! Maqloub is now running in the system tray (next to the clock). " +
-            "Click its icon any time to change settings.",
-            Brushes.LightGreen);
+            "Click its icon any time to change settings." + startupWarning,
+            startupWarning.Length == 0 ? Brushes.LightGreen : Brushes.Orange);
 
         Debug.WriteLine(
             "Maqloub is now running in the background.");
@@ -417,36 +421,50 @@ public partial class MainWindow : Window
 
 
 
-    //Loads saved application settings from the settings file
-    private async void LoadSettings()
+    /// <summary>
+    /// Loads saved settings and registers the hotkey while the window is still hidden
+    /// (the native window handle already exists before the window is shown).
+    /// Returns true when Maqloub is ready to run in the background,
+    /// false when the settings window should be shown.
+    /// </summary>
+    public async Task<bool> InitializeAsync()
     {
         try
         {
-            await LoadSettingsAsync();
+            _savedSettings = await _settingsService.LoadAsync();
+
+            if (_savedSettings is null)
+            {
+                Debug.WriteLine("No saved settings found. Showing first-run setup.");
+                ApplyFirstRunDefaults();
+                return false;
+            }
+
+            Debug.WriteLine($"Loaded: {_savedSettings.FirstLanguage} -> {_savedSettings.SecondLanguage}");
+            ApplySavedSettings();
+
+            if (!HasValidSettings())
+            {
+                Debug.WriteLine("Settings are incomplete.");
+                return false;
+            }
+
+            if (!RegisterSavedHotkey())
+            {
+                ShowStatus(
+                    "Your shortcut couldn't be registered. Another app may be using it. Choose another one.",
+                    Brushes.OrangeRed);
+                return false;
+            }
+
+            Debug.WriteLine("Maqloub started in background.");
+            return true;
         }
         catch (Exception exception)
         {
             Debug.WriteLine($"Loading settings failed: {exception}");
+            return false;
         }
-    }
-
-    private async Task LoadSettingsAsync()
-    {
-        _savedSettings = await _settingsService.LoadAsync();
-
-        if (_savedSettings is not null)
-        {
-            Debug.WriteLine($"Loaded: {_savedSettings.FirstLanguage} -> {_savedSettings.SecondLanguage}");
-            ApplySavedSettings();
-            RegisterSavedHotkey();
-            StartInBackgroundIfConfigured();
-        }
-        else
-        {
-            Debug.WriteLine("No saved settings found. Showing first-run setup.");
-            ApplyFirstRunDefaults();
-        }
-
     }
 
 
@@ -494,52 +512,19 @@ public partial class MainWindow : Window
 
 
     //  this method registers the saved hotkey with the global hotkey service, allowing the application to respond to the specified key combination.
-    private void RegisterSavedHotkey()
+    private bool RegisterSavedHotkey()
     {
         if (_selectedShortcutKey is null ||
             _selectedShortcutModifiers == KeyModifiers.None)
         {
             Debug.WriteLine("No saved shortcut available.");
-            return;
+            return false;
         }
 
+        var registered = RegisterCurrentShortcut();
 
-
-        var platformHandle = TryGetPlatformHandle();
-
-        if (platformHandle is null)
-        {
-            Debug.WriteLine("Window handle not available.");
-            return;
-        }
-
-        var registered = _globalHotkeyService.Register(
-            platformHandle.Handle,
-            _selectedShortcutKey.Value,
-            _selectedShortcutModifiers);
-
-        Debug.WriteLine(
-            $"Saved hotkey registered: {registered}");
-    }
-
-
-
-
-    // This method checks if the application is configured to start in the background and hides the main window if so.
-    private void StartInBackgroundIfConfigured()
-    {
-        if (!HasValidSettings())
-        {
-            Debug.WriteLine(
-                "Settings are incomplete.");
-
-            return;
-        }
-
-        Hide();
-
-        Debug.WriteLine(
-            "Maqloub started in background.");
+        Debug.WriteLine($"Saved hotkey registered: {registered}");
+        return registered;
     }
 
 
@@ -622,7 +607,7 @@ public partial class MainWindow : Window
     public void ResetSettings()
     {
         _globalHotkeyService.Unregister();
-        _startupService.Disable();
+        _ = _startupService.SetEnabledAsync(false); // never throws; logs failures itself
         _settingsService.Delete();
 
         _savedSettings = null;

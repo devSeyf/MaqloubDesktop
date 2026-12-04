@@ -2,17 +2,19 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
- 
-using Avalonia.Threading;
 using Maqloub.ViewModels;
 using Maqloub.Views;
 using System;
 using System.Diagnostics;
+using System.Threading.Tasks;
 
 namespace Maqloub;
 
 public partial class App : Application
 {
+    // Kept here instead of desktop.MainWindow: the classic lifetime shows MainWindow
+    // automatically on start, which would flash the window when we start in the background.
+    private MainWindow? _mainWindow;
 
     public override void Initialize()
     {
@@ -24,74 +26,63 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            desktop.MainWindow = new MainWindow
+
+            _mainWindow = new MainWindow
             {
                 DataContext = new MainViewModel(),
             };
-        }
 
+            _ = StartAsync(_mainWindow);
+        }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-
-
-    // This method is called when the
-    // "Open Window" button is clicked.
-    // It checks if the application lifetime is of type IClassicDesktopStyleApplicationLifetime
-    // and if the main window is of type MainWindow. If both conditions are met,
-    // it posts a task to the UI thread to show the main window, set its state to normal, and activate it.
-    private void OpenWindow_OnClick(object? sender, EventArgs e)
+    private static async Task StartAsync(MainWindow mainWindow)
     {
-        if (ApplicationLifetime
-                is IClassicDesktopStyleApplicationLifetime desktop &&
-            desktop.MainWindow is MainWindow mainWindow)
+        var runInBackground = false;
+
+        try
         {
-            mainWindow.ShowSettingsWindow();
+            runInBackground = await mainWindow.InitializeAsync();
         }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Startup failed: {exception}");
+        }
+
+        if (!runInBackground)
+            mainWindow.ShowSettingsWindow();
     }
 
-    // This method is called when the "Exit Application" button is clicked.
-    private void ExitApplication_OnClick(object? sender, EventArgs e)
+    // Called when Maqloub is launched again while already running.
+    public void ShowSettingsWindow()
     {
-        if (ApplicationLifetime
-            is not IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            return;
-        }
+        _mainWindow?.ShowSettingsWindow();
+    }
 
-        if (desktop.MainWindow is MainWindow mainWindow)
-        {
-            mainWindow.PrepareForShutdown();
-        }
+    // Left-click on the tray icon.
+    private void OpenWindow_OnClick(object? sender, EventArgs e)
+    {
+        _mainWindow?.ShowSettingsWindow();
+    }
 
-        desktop.Shutdown();
+    private void OpenSettings_OnClick(object? sender, EventArgs e)
+    {
+        _mainWindow?.ShowSettingsWindow();
     }
 
     private void ResetSettings_OnClick(object? sender, EventArgs e)
     {
-        if (ApplicationLifetime
-                is IClassicDesktopStyleApplicationLifetime desktop &&
-            desktop.MainWindow is MainWindow mainWindow)
-        {
-            mainWindow.ResetSettings();
-        }
+        _mainWindow?.ResetSettings();
     }
 
-    private void OpenSettings_OnClick(
-    object? sender,
-    EventArgs e)
+    private void ExitApplication_OnClick(object? sender, EventArgs e)
     {
-        if (ApplicationLifetime
-            is IClassicDesktopStyleApplicationLifetime desktop &&
-            desktop.MainWindow is MainWindow mainWindow)
-        {
-            mainWindow.Show();
-            mainWindow.Activate();
+        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+            return;
 
-            Debug.WriteLine("Settings window opened.");
-            
-
-        }
+        _mainWindow?.PrepareForShutdown();
+        desktop.Shutdown();
     }
 }
