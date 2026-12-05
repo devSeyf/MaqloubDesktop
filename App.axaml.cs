@@ -59,7 +59,10 @@ public partial class App : Application
 
     private void UpdateTrayMenu()
     {
-        var items = TrayIcon.GetIcons(this)?.FirstOrDefault()?.Menu?.Items.OfType<NativeMenuItem>().ToList();
+        var items = TrayIcon.GetIcons(this)?.FirstOrDefault()?.Menu?.Items
+            .OfType<NativeMenuItem>()
+            .Where(item => item is not NativeMenuItemSeparator) // separators are NativeMenuItems too
+            .ToList();
         if (items is not { Count: >= 4 })
             return;
 
