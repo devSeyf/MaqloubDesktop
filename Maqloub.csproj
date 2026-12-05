@@ -2,13 +2,25 @@
   <PropertyGroup>
     <RootNamespace>Maqloub</RootNamespace>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <Version>1.0.0</Version>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+	  <ApplicationIcon>Assets\maqloub.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <InternalsVisibleTo Include="Maqloub.Tests" />
+  </ItemGroup>
+
+  <!-- Tests and dev tools live inside this folder; keep their files out of the app build. -->
+  <ItemGroup>
+    <Compile Remove="Maqloub.Tests\**;tools\**" />
+    <None Remove="Maqloub.Tests\**;tools\**" />
+    <EmbeddedResource Remove="Maqloub.Tests\**;tools\**" />
+    <AvaloniaXaml Remove="Maqloub.Tests\**;tools\**" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,6 +32,5 @@
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 </Project>

@@ -2,17 +2,21 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
- 
-using Avalonia.Threading;
-using Maqloub.ViewModels;
+using Maqloub.Services.Localization;
 using Maqloub.Views;
 using System;
 using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace Maqloub;
 
 public partial class App : Application
 {
+    // Kept here instead of desktop.MainWindow: the classic lifetime shows MainWindow
+    // automatically on start, which would flash the window when we start in the background.
+    private MainWindow? _mainWindow;
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -23,81 +27,83 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            desktop.MainWindow = new MainWindow
-            {
-                DataContext = new MainViewModel(),
-            };
-        }
 
+            _mainWindow = new MainWindow();
+
+            Loc.Instance.LanguageChanged += UpdateTrayMenu;
+            _mainWindow.PausedChanged += UpdateTrayMenu;
+            _ = StartAsync(_mainWindow);
+        }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-
-
-    // This method is called when the
-    // "Open Window" button is clicked.
-    // It checks if the application lifetime is of type IClassicDesktopStyleApplicationLifetime
-    // and if the main window is of type MainWindow. If both conditions are met,
-    // it posts a task to the UI thread to show the main window, set its state to normal, and activate it.
-    private void OpenWindow_OnClick(object? sender, EventArgs e)
+    private async Task StartAsync(MainWindow mainWindow)
     {
-        if (ApplicationLifetime
-                is not IClassicDesktopStyleApplicationLifetime desktop ||
-            desktop.MainWindow is not MainWindow mainWindow)
+        var runInBackground = false;
+
+        try
         {
-            return;
+            runInBackground = await mainWindow.InitializeAsync();
+        }
+        catch (Exception exception)
+        {
+            Trace.WriteLine($"Startup failed: {exception}");
         }
 
-        Dispatcher.UIThread.Post(() =>
-        {
-            mainWindow.Show();
-            mainWindow.WindowState = WindowState.Normal;
-            mainWindow.Activate();
-        });
+        UpdateTrayMenu();
+
+        if (!runInBackground)
+            mainWindow.ShowSettingsWindow();
     }
 
-    // This method is called when the "Exit Application" button is clicked.
-    private void ExitApplication_OnClick(object? sender, EventArgs e)
+    private void UpdateTrayMenu()
     {
-        if (ApplicationLifetime
-            is not IClassicDesktopStyleApplicationLifetime desktop)
-        {
+        var items = TrayIcon.GetIcons(this)?.FirstOrDefault()?.Menu?.Items.OfType<NativeMenuItem>().ToList();
+        if (items is not { Count: >= 4 })
             return;
-        }
 
-        if (desktop.MainWindow is MainWindow mainWindow)
-        {
-            mainWindow.PrepareForShutdown();
-        }
+        var s = Loc.Instance.S;
+        items[0].Header = _mainWindow?.IsPaused == true ? s.TrayResume : s.TrayPause;
+        items[0].IsEnabled = _mainWindow?.CanPause == true;
+        items[1].Header = s.TraySettings;
+        items[2].Header = s.TrayReset;
+        items[3].Header = s.TrayExit;
+    }
 
-        desktop.Shutdown();
+    // Called when Maqloub is launched again while already running.
+    public void ShowSettingsWindow()
+    {
+        _mainWindow?.ShowSettingsWindow();
+    }
+
+    // Left-click on the tray icon.
+    private void OpenWindow_OnClick(object? sender, EventArgs e)
+    {
+        _mainWindow?.ShowSettingsWindow();
+    }
+
+    private void TogglePause_OnClick(object? sender, EventArgs e)
+    {
+        _mainWindow?.TogglePause();
+    }
+
+    private void OpenSettings_OnClick(object? sender, EventArgs e)
+    {
+        _mainWindow?.ShowSettingsWindow();
     }
 
     private void ResetSettings_OnClick(object? sender, EventArgs e)
     {
-        if (ApplicationLifetime
-                is IClassicDesktopStyleApplicationLifetime desktop &&
-            desktop.MainWindow is MainWindow mainWindow)
-        {
-            mainWindow.ResetSettings();
-        }
+        _mainWindow?.ResetSettings();
     }
 
-    private void OpenSettings_OnClick(
-    object? sender,
-    EventArgs e)
+    private void ExitApplication_OnClick(object? sender, EventArgs e)
     {
-        if (ApplicationLifetime
-            is IClassicDesktopStyleApplicationLifetime desktop &&
-            desktop.MainWindow is MainWindow mainWindow)
-        {
-            mainWindow.Show();
-            mainWindow.Activate();
+        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+            return;
 
-            Debug.WriteLine("Settings window opened.");
-            
-
-        }
+        _mainWindow?.PrepareForShutdown();
+        desktop.Shutdown();
     }
 }

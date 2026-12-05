@@ -1,0 +1,57 @@
+﻿<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Maqloub.Views.ToastWindow"
+        Width="360"
+        SizeToContent="Height"
+        WindowDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        Title="Maqloub">
+
+    <Border
+        Margin="8"
+        Padding="16,14"
+        CornerRadius="14"
+        Background="#1F1F26"
+        BorderBrush="#3A3A48"
+        BorderThickness="1"
+        BoxShadow="0 6 24 0 #66000000">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Border
+                x:Name="AccentDot"
+                Width="10" Height="10"
+                CornerRadius="5"
+                VerticalAlignment="Top"
+                Margin="0,5,0,0"
+                Background="#7C74FF"/>
+            <StackPanel Grid.Column="1" Spacing="3">
+                <TextBlock
+                    x:Name="TitleText"
+                    FontSize="14"
+                    FontWeight="SemiBold"
+                    Foreground="White"
+                    TextWrapping="Wrap"/>
+                <TextBlock
+                    x:Name="MessageText"
+                    FontSize="13"
+                    Foreground="#B8B8C8"
+                    TextWrapping="Wrap"/>
+            </StackPanel>
+            <Button
+                Grid.Column="2"
+                x:Name="ActionButton"
+                IsVisible="False"
+                VerticalAlignment="Center"
+                Padding="14,6"
+                CornerRadius="8"
+                FontWeight="SemiBold"
+                Foreground="White"
+                Background="#7C74FF"
+                Click="ActionButton_Click"/>
+        </Grid>
+    </Border>
+</Window>

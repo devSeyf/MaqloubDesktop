@@ -2,6 +2,11 @@
 [Bb]in/
 [Oo]bj/
 artifacts/
+publish/
+installer/
+
+# Signing certificates (never commit)
+*.pfx
 
 # Visual Studio and user-specific settings
 .vs/

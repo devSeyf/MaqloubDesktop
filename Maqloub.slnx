@@ -1,3 +1,7 @@
 <Solution>
+  <Folder Name="/tools/">
+    <Project Path="tools/Maqloub.Snapshots/Maqloub.Snapshots.csproj" />
+  </Folder>
   <Project Path="Maqloub.csproj" />
+  <Project Path="Maqloub.Tests/Maqloub.Tests.csproj" />
 </Solution>

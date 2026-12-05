@@ -41,7 +41,7 @@ public sealed class WindowsGlobalHotkeyService
     {
         if (!OperatingSystem.IsWindows() || windowHandle == IntPtr.Zero)
         {
-            Debug.WriteLine("Windows window handle is not available.");
+            Trace.WriteLine("Windows window handle is not available.");
             return false;
         }
 
@@ -54,12 +54,15 @@ public sealed class WindowsGlobalHotkeyService
 
         if (windowsModifiers == 0 || virtualKey == 0)
         {
-            Debug.WriteLine("Shortcut conversion failed.");
+            Trace.WriteLine("Shortcut conversion failed.");
             return false;
         }
 
         if (!InstallMessageHook(windowHandle))
             return false;
+
+        // Set now so Unregister() can remove the message hook even if registration fails.
+        _windowHandle = windowHandle;
 
         var isRegistered = RegisterHotKey(
             windowHandle,
@@ -71,20 +74,57 @@ public sealed class WindowsGlobalHotkeyService
         {
             var errorCode = Marshal.GetLastWin32Error();
 
-            Debug.WriteLine(
+            Trace.WriteLine(
                 $"Global hotkey registration failed. Error: {errorCode}");
 
             return false;
         }
 
-        Debug.WriteLine(
+        Trace.WriteLine(
             $"Global hotkey registered: {modifiers} + {key}");
 
 
-        _windowHandle = windowHandle;
         _isRegistered = true;
+        _isPaused = false;
+        _registeredModifiers = windowsModifiers;
+        _registeredVirtualKey = virtualKey;
 
         return true;
+    }
+
+    private bool _isPaused;
+    private uint _registeredModifiers;
+    private uint _registeredVirtualKey;
+
+    /// <summary>
+    /// Temporarily releases the shortcut (e.g. while an excluded app is in front, so that app
+    /// receives the key combination itself). Resume() takes it back.
+    /// </summary>
+    public void Pause()
+    {
+        if (!_isRegistered || _isPaused)
+            return;
+
+        UnregisterHotKey(_windowHandle, HotkeyId);
+        _isPaused = true;
+        Trace.WriteLine("Global hotkey paused.");
+    }
+
+    public bool Resume()
+    {
+        if (!_isRegistered || !_isPaused)
+            return _isRegistered;
+
+        _isPaused = false;
+
+        var resumed = RegisterHotKey(_windowHandle, HotkeyId, _registeredModifiers, _registeredVirtualKey);
+        Trace.WriteLine($"Global hotkey resumed: {resumed}");
+
+        // Another app took the shortcut while we had released it.
+        if (!resumed)
+            _isRegistered = false;
+
+        return resumed;
     }
     private static uint ConvertModifiers(KeyModifiers modifiers)
     {
@@ -105,28 +145,41 @@ public sealed class WindowsGlobalHotkeyService
         return result;
     }
 
+    public static bool IsSupportedKey(Key key) => ConvertKey(key) != 0;
+
+    // Converts an Avalonia key to a Windows virtual-key code. Returns 0 if unsupported.
     private static uint ConvertKey(Key key)
     {
-        var keyName = key.ToString();
+        if (key is >= Key.A and <= Key.Z)
+            return (uint)('A' + (key - Key.A));
 
-        if (keyName.Length == 1 && char.IsLetter(keyName[0]))
-            return char.ToUpperInvariant(keyName[0]);
+        if (key is >= Key.D0 and <= Key.D9)
+            return (uint)('0' + (key - Key.D0));
 
-        if (keyName.Length == 2 &&
-            keyName[0] == 'D' &&
-            char.IsDigit(keyName[1]))
+        if (key is >= Key.F1 and <= Key.F24)
+            return (uint)(0x70 + (key - Key.F1));
+
+        if (key is >= Key.NumPad0 and <= Key.NumPad9)
+            return (uint)(0x60 + (key - Key.NumPad0));
+
+        return key switch
         {
-            return keyName[1];
-        }
-
-        return 0;
+            Key.Space => 0x20,
+            Key.Pause => 0x13,
+            Key.Insert => 0x2D,
+            Key.Home => 0x24,
+            Key.End => 0x23,
+            Key.PageUp => 0x21,
+            Key.PageDown => 0x22,
+            _ => 0
+        };
     }
 
     public bool CheckPlatformAndShortcut(Key key, KeyModifiers modifiers)
     {
         if (!OperatingSystem.IsWindows())
         {
-            Debug.WriteLine(
+            Trace.WriteLine(
                 "Global hotkey is currently supported only on Windows.");
 
             return false;
@@ -135,13 +188,13 @@ public sealed class WindowsGlobalHotkeyService
         var windowsModifiers = ConvertModifiers(modifiers);
         var virtualKey = ConvertKey(key);
 
-        Debug.WriteLine(
+        Trace.WriteLine(
             $"Avalonia shortcut: {modifiers} + {key}");
 
-        Debug.WriteLine(
+        Trace.WriteLine(
             $"Windows modifiers code: {windowsModifiers}");
 
-        Debug.WriteLine(
+        Trace.WriteLine(
             $"Windows virtual-key code: 0x{virtualKey:X2}");
 
         return windowsModifiers != 0 && virtualKey != 0;
@@ -204,14 +257,14 @@ public sealed class WindowsGlobalHotkeyService
         {
             var errorCode = Marshal.GetLastWin32Error();
 
-            Debug.WriteLine(
+            Trace.WriteLine(
                 $"Message hook failed. Error: {errorCode}");
 
             _windowProcedure = null;
             return false;
         }
 
-        Debug.WriteLine("Windows message hook installed.");
+        Trace.WriteLine("Windows message hook installed.");
         return true;
     }
 
@@ -220,7 +273,7 @@ public sealed class WindowsGlobalHotkeyService
         if (message == WmHotkey &&
             wParam.ToInt32() == HotkeyId)
         {
-            Debug.WriteLine("WM_HOTKEY received.");
+            Trace.WriteLine("WM_HOTKEY received.");
 
             HotkeyPressed?.Invoke();
 
@@ -252,11 +305,13 @@ public sealed class WindowsGlobalHotkeyService
                 _windowHandle,
                 HotkeyId);
 
-            Debug.WriteLine(
+            Trace.WriteLine(
                 $"Global hotkey removed: {isRemoved}");
 
             _isRegistered = false;
         }
+
+        _isPaused = false;
 
         if (_previousWindowProcedure != IntPtr.Zero &&
             _windowHandle != IntPtr.Zero)
@@ -269,7 +324,7 @@ public sealed class WindowsGlobalHotkeyService
             _previousWindowProcedure = IntPtr.Zero;
             _windowProcedure = null;
 
-            Debug.WriteLine("Windows message hook removed.");
+            Trace.WriteLine("Windows message hook removed.");
         }
 
         _windowHandle = IntPtr.Zero;
