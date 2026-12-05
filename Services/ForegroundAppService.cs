@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -78,6 +78,19 @@ public sealed class ForegroundAppService : IDisposable
     }
 
     public string? GetForegroundProcessName() => GetProcessName(GetForegroundWindow());
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(nint window);
+
+    public static nint GetForegroundWindowHandle() => OperatingSystem.IsWindows() ? GetForegroundWindow() : 0;
+
+    /// <summary>Brings a window back to the front (e.g. after the user clicked our toast).</summary>
+    public static bool BringToFront(nint window) =>
+        OperatingSystem.IsWindows() && window != 0 && IsWindow(window) &&
+        (GetForegroundWindow() == window || SetForegroundWindow(window));
 
     /// <summary>
     /// True when the foreground app runs as administrator and Maqloub does not.

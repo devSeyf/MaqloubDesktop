@@ -64,6 +64,7 @@ async Task<int> Run(string mode)
                 await RenderMainWindow(language, firstRun: false, Path.Combine(output, $"settings-running-{language}.png"));
                 RenderToast(language, Path.Combine(output, $"toast-{language}.png"));
                 RenderToast(language, Path.Combine(output, $"toast-admin-{language}.png"), admin: true);
+                RenderToast(language, Path.Combine(output, $"toast-undo-{language}.png"), undo: true);
             }
             break;
 
@@ -123,12 +124,14 @@ async Task RenderMainWindow(string language, bool firstRun, string path)
     window.Close();
 }
 
-void RenderToast(string language, string path, bool admin = false)
+void RenderToast(string language, string path, bool admin = false, bool undo = false)
 {
     Loc.Instance.SetLanguage(language);
     var s = Loc.Instance.S;
 
-    if (admin)
+    if (undo)
+        ToastWindow.Show(s.FlippedToastTitle("Arapça (101)"), s.FlippedToastText, seconds: 60, actionText: s.Undo, action: () => { });
+    else if (admin)
         ToastWindow.Show(s.AdminToastTitle, s.AdminToastText, isWarning: true, seconds: 60);
     else
         ToastWindow.Show(s.RunningToastTitle, s.RunningToastText("Ctrl + Shift + Space"), seconds: 60);

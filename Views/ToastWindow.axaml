@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Maqloub.Views.ToastWindow"
         Width="360"
@@ -20,7 +20,7 @@
         BorderBrush="#3A3A48"
         BorderThickness="1"
         BoxShadow="0 6 24 0 #66000000">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
             <Border
                 x:Name="AccentDot"
                 Width="10" Height="10"
@@ -41,6 +41,17 @@
                     Foreground="#B8B8C8"
                     TextWrapping="Wrap"/>
             </StackPanel>
+            <Button
+                Grid.Column="2"
+                x:Name="ActionButton"
+                IsVisible="False"
+                VerticalAlignment="Center"
+                Padding="14,6"
+                CornerRadius="8"
+                FontWeight="SemiBold"
+                Foreground="White"
+                Background="#7C74FF"
+                Click="ActionButton_Click"/>
         </Grid>
     </Border>
 </Window>

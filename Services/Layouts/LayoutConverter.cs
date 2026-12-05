@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -18,6 +18,8 @@ public sealed class LayoutConverter
     private readonly Dictionary<string, string> _secondToFirst;
     private readonly HashSet<char> _onlyFirstChars;
     private readonly HashSet<char> _onlySecondChars;
+    private readonly HashSet<char> _firstChars;
+    private readonly HashSet<char> _secondChars;
     private readonly int _maxFirstLength;
     private readonly int _maxSecondLength;
 
@@ -29,11 +31,11 @@ public sealed class LayoutConverter
         _firstToSecond = BuildMap(first, second, out _maxFirstLength);
         _secondToFirst = BuildMap(second, first, out _maxSecondLength);
 
-        var firstChars = first.Keys.Values.SelectMany(s => s).ToHashSet();
-        var secondChars = second.Keys.Values.SelectMany(s => s).ToHashSet();
+        _firstChars = first.Keys.Values.SelectMany(s => s).ToHashSet();
+        _secondChars = second.Keys.Values.SelectMany(s => s).ToHashSet();
 
-        _onlyFirstChars = firstChars.Except(secondChars).ToHashSet();
-        _onlySecondChars = secondChars.Except(firstChars).ToHashSet();
+        _onlyFirstChars = _firstChars.Except(_secondChars).ToHashSet();
+        _onlySecondChars = _secondChars.Except(_firstChars).ToHashSet();
     }
 
     public KeyboardLayoutMap First => _first;
@@ -56,6 +58,52 @@ public sealed class LayoutConverter
         return fromFirst
             ? new Result(Map(text, _firstToSecond, _maxFirstLength), _second)
             : new Result(Map(text, _secondToFirst, _maxSecondLength), _first);
+    }
+
+    /// <summary>
+    /// For text with nothing selected (the line up to the caret): finds where the wrongly typed
+    /// part at the end starts. E.g. in "مرحبا lvpfh fhguhgl" it is the index of "lvpfh".
+    /// Returns 0 when the whole text belongs to one layout, and text.Length when there is nothing to flip.
+    /// </summary>
+    public int FindTrailingTypedStart(string text)
+    {
+        // The last character that only one of the layouts can type tells which layout the end was typed on.
+        bool? endTypedOnFirst = null;
+        for (var i = text.Length - 1; i >= 0 && endTypedOnFirst is null; i--)
+        {
+            if (_onlyFirstChars.Contains(text[i])) endTypedOnFirst = true;
+            else if (_onlySecondChars.Contains(text[i])) endTypedOnFirst = false;
+        }
+
+        if (endTypedOnFirst is null)
+            return 0; // nothing tells the layouts apart: flip everything, like Convert does
+
+        var sourceChars = endTypedOnFirst.Value ? _firstChars : _secondChars;
+        var otherOnlyChars = endTypedOnFirst.Value ? _onlySecondChars : _onlyFirstChars;
+
+        // Walk back while the characters could have been typed on that layout.
+        var start = text.Length;
+        while (start > 0)
+        {
+            var character = text[start - 1];
+            var fits = char.IsWhiteSpace(character) ||
+                       (sourceChars.Contains(character) && !otherOnlyChars.Contains(character));
+            if (!fits)
+                break;
+            start--;
+        }
+
+        // Stopped inside a word that mixes both layouts: leave that word alone.
+        if (start > 0)
+        {
+            while (start < text.Length && !char.IsWhiteSpace(text[start]))
+                start++;
+        }
+
+        while (start < text.Length && char.IsWhiteSpace(text[start]))
+            start++;
+
+        return start;
     }
 
     private bool IsTypedOnFirst(string text, string? activeLayoutId)

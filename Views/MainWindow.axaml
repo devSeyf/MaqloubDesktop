@@ -230,6 +230,7 @@
                                  FontSize="16"
                                  MinHeight="46"
                                  VerticalContentAlignment="Center"/>
+                        <TextBlock Text="{Binding S.NoSelectionTip}" Classes="hint" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
 
@@ -249,6 +250,14 @@
                                 <TextBlock Text="{Binding S.SwitchLayoutHint}" Classes="hint"/>
                             </StackPanel>
                             <ToggleSwitch Grid.Column="1" x:Name="SwitchLayoutToggle" IsChecked="True"/>
+                        </Grid>
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding S.UndoToastOption}" Classes="label"/>
+                                <TextBlock Text="{Binding S.UndoToastOptionHint}" Classes="hint"/>
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" x:Name="UndoToastToggle" IsChecked="True"/>
                         </Grid>
 
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">

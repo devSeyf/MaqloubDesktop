@@ -18,6 +18,9 @@ public sealed class AppSettings
     /// <summary>Switch the window's keyboard layout to the target layout after flipping.</summary>
     public bool SwitchLayoutAfterFlip { get; set; } = true;
 
+    /// <summary>After flipping, show a small notification with an Undo button.</summary>
+    public bool ShowUndoToast { get; set; } = true;
+
     /// <summary>Process names (e.g. "game.exe") where the shortcut is turned off.</summary>
     public List<string> ExcludedApps { get; set; } = new();
 

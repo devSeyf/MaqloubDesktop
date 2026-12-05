@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     private bool _isRunning;
     private string _activeShortcutText = string.Empty;
     private bool _switchLayoutAfterFlip = true;
+    private bool _showUndoToast = true;
     private HashSet<string> _activeExcludedApps = new(StringComparer.OrdinalIgnoreCase);
 
     // ---- Conversion state ----
@@ -168,6 +169,7 @@ public partial class MainWindow : Window
 
         StartWithWindowsToggle.IsChecked = settings.StartWithWindows;
         SwitchLayoutToggle.IsChecked = settings.SwitchLayoutAfterFlip;
+        UndoToastToggle.IsChecked = settings.ShowUndoToast;
 
         _excludedApps.Clear();
         foreach (var app in settings.ExcludedApps.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -183,6 +185,7 @@ public partial class MainWindow : Window
         _selectedShortcutModifiers = DefaultShortcutModifiers;
         StartWithWindowsToggle.IsChecked = false;
         SwitchLayoutToggle.IsChecked = true;
+        UndoToastToggle.IsChecked = true;
         _excludedApps.Clear();
 
         WelcomePanel.IsVisible = true;
@@ -229,6 +232,7 @@ public partial class MainWindow : Window
         _converter = new LayoutConverter(first, second);
         _activeShortcutText = FormatShortcut(_selectedShortcutModifiers, _selectedShortcutKey.Value);
         _switchLayoutAfterFlip = SwitchLayoutToggle.IsChecked == true;
+        _showUndoToast = UndoToastToggle.IsChecked == true;
         _activeExcludedApps = new HashSet<string>(_excludedApps, StringComparer.OrdinalIgnoreCase);
         _lastConversionInput = _lastConversionOutput = null;
 
@@ -272,6 +276,7 @@ public partial class MainWindow : Window
                 return;
 
             var activeLayoutId = WindowsKeyboardLayouts.GetForegroundLayoutId();
+            var targetWindow = ForegroundAppService.GetForegroundWindowHandle();
 
             await _clipboardService.SaveAsync(clipboard);
             clipboardSaved = true;
@@ -284,6 +289,37 @@ public partial class MainWindow : Window
 
             var selectedText = await WaitForClipboardTextAsync(clipboard, TimeSpan.FromMilliseconds(600));
 
+            // Nothing selected: take the line up to the caret and flip only its wrongly typed end.
+            var keptPrefix = string.Empty;
+            if (string.IsNullOrEmpty(selectedText))
+            {
+                var line = await CopyLineBeforeCaretAsync(clipboard);
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    Debug.WriteLine("No selected text and nothing before the caret.");
+                    return;
+                }
+
+                // The exact-undo text below is a whole line too, so check it before splitting.
+                if (line == _lastConversionOutput)
+                {
+                    selectedText = line;
+                }
+                else
+                {
+                    var start = _converter.FindTrailingTypedStart(line);
+                    if (start >= line.Length)
+                    {
+                        Debug.WriteLine("Nothing to flip at the end of the line.");
+                        return;
+                    }
+
+                    // The whole line is selected now, so the paste replaces it: put the untouched start back too.
+                    keptPrefix = line[..start];
+                    selectedText = line[start..];
+                }
+            }
+
             if (string.IsNullOrWhiteSpace(selectedText))
             {
                 Debug.WriteLine("No selected text was copied.");
@@ -292,10 +328,11 @@ public partial class MainWindow : Window
 
             string convertedText;
             KeyboardLayoutMap targetLayout;
+            var pastedInput = keptPrefix + selectedText;
 
             // Pressing the shortcut again on our own output restores the exact original text.
             // (Converting back isn't always exact: "لا" can come from the B key or from G then H.)
-            if (selectedText == _lastConversionOutput && _lastConversionInput is not null && _lastConversionSource is not null)
+            if (pastedInput == _lastConversionOutput && _lastConversionInput is not null && _lastConversionSource is not null)
             {
                 convertedText = _lastConversionInput;
                 targetLayout = _lastConversionSource;
@@ -303,15 +340,16 @@ public partial class MainWindow : Window
             else
             {
                 var result = _converter.Convert(selectedText, activeLayoutId);
-                convertedText = result.Text;
+                convertedText = keptPrefix + result.Text;
                 targetLayout = result.Target;
             }
 
-            _lastConversionSource = targetLayout == _converter.First ? _converter.Second : _converter.First;
-            _lastConversionInput = selectedText;
+            var sourceLayout = targetLayout == _converter.First ? _converter.Second : _converter.First;
+            _lastConversionSource = sourceLayout;
+            _lastConversionInput = pastedInput;
             _lastConversionOutput = convertedText;
 
-            Debug.WriteLine($"Converted: {selectedText} -> {convertedText} ({targetLayout.DisplayName})");
+            Debug.WriteLine($"Converted: {pastedInput} -> {convertedText} ({targetLayout.DisplayName})");
 
             await clipboard.SetTextAsync(convertedText);
             await Task.Delay(100);
@@ -323,6 +361,12 @@ public partial class MainWindow : Window
 
             if (_switchLayoutAfterFlip)
                 WindowsKeyboardLayouts.SwitchForegroundWindow(targetLayout);
+
+            if (_showUndoToast)
+            {
+                ToastWindow.Show(S.FlippedToastTitle(targetLayout.DisplayName), S.FlippedToastText, seconds: 5,
+                                 actionText: S.Undo, action: () => UndoLastFlip(targetWindow, sourceLayout));
+            }
         }
         catch (Exception exception)
         {
@@ -360,6 +404,55 @@ public partial class MainWindow : Window
         }
 
         return null;
+    }
+
+    // Shift+Home, then copy: the text from the start of the line to the caret.
+    // Leaves that text selected, so the paste replaces it.
+    private async Task<string?> CopyLineBeforeCaretAsync(Avalonia.Input.Platform.IClipboard clipboard)
+    {
+        if (!_keyboardService.SendSelectToLineStart())
+            return null;
+
+        await Task.Delay(60);
+        await clipboard.ClearAsync();
+
+        if (!_keyboardService.SendCopyShortcut())
+            return null;
+
+        return await WaitForClipboardTextAsync(clipboard, TimeSpan.FromMilliseconds(600));
+    }
+
+    // The toast's Undo button: Ctrl+Z in the app the text is in, and switch the keyboard back.
+    private async void UndoLastFlip(nint targetWindow, KeyboardLayoutMap sourceLayout)
+    {
+        if (_isConverting)
+            return;
+
+        _isConverting = true;
+        try
+        {
+            ForegroundAppService.BringToFront(targetWindow);
+            await Task.Delay(80);
+
+            _keyboardService.SendUndoShortcut();
+            _lastConversionInput = _lastConversionOutput = null;
+
+            if (_switchLayoutAfterFlip)
+            {
+                await Task.Delay(50);
+                WindowsKeyboardLayouts.SwitchForegroundWindow(sourceLayout);
+            }
+
+            Debug.WriteLine("Undo: sent Ctrl+Z.");
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Undo failed: {exception}");
+        }
+        finally
+        {
+            _isConverting = false;
+        }
     }
 
     // Excluded apps get the key combination themselves: release the shortcut while they are in front.
@@ -412,6 +505,7 @@ public partial class MainWindow : Window
             ShortcutModifiers = _selectedShortcutModifiers.ToString(),
             StartWithWindows = startWithWindows,
             SwitchLayoutAfterFlip = SwitchLayoutToggle.IsChecked == true,
+            ShowUndoToast = UndoToastToggle.IsChecked == true,
             ExcludedApps = _excludedApps.ToList(),
             UiLanguage = Loc.Instance.Choice,
             LegacyInstallHintShown = _savedSettings?.LegacyInstallHintShown ?? false

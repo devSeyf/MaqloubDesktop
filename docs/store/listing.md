@@ -19,7 +19,8 @@ Select the text, press your shortcut (Ctrl + Shift + Space by default), and Maql
 
 • Works with any two keyboard layouts installed in Windows: Arabic, English, Turkish, French, Russian, Hebrew, Persian and more.
 • Works in almost any app: browsers, Word, chat apps, code editors.
-• Press the shortcut again to undo.
+• Nothing selected? It fixes the wrongly typed words at the end of the line.
+• Undo button after every flip, or press the shortcut again.
 • Switches your keyboard layout for you after flipping (optional).
 • Excluded apps: turn the shortcut off in games or apps that use the same keys.
 • English and Arabic interface.
@@ -33,7 +34,8 @@ First Microsoft Store release.
 Fix text typed on the wrong keyboard layout with one shortcut
 Works with any two installed Windows keyboard layouts
 Switches the keyboard layout automatically after fixing
-Undo by pressing the shortcut again
+Fix the end of the line without selecting anything
+Undo button after every flip
 Excluded apps list for games and special apps
 English and Arabic interface
 Starts with Windows, lives in the tray
@@ -60,7 +62,8 @@ keyboard layout, wrong language, arabic keyboard, text converter, layout switche
 
 • يعمل مع أي لغتين مثبتتين في Windows: العربية، الإنجليزية، التركية، الفرنسية، الروسية، العبرية، الفارسية وغيرها.
 • يعمل في أغلب البرامج: المتصفح، Word، برامج المحادثة، محررات الأكواد.
-• اضغط الاختصار مرة ثانية للتراجع.
+• لم تحدد شيئاً؟ يصلح الكلمات المكتوبة غلط في آخر السطر.
+• زر تراجع بعد كل قلب، أو اضغط الاختصار مرة ثانية.
 • يبدّل لغة الكيبورد تلقائياً بعد القلب (اختياري).
 • قائمة برامج مستثناة: أوقف الاختصار داخل الألعاب أو البرامج التي تستخدم نفس الأزرار.
 • واجهة بالعربي والإنجليزي.
@@ -74,7 +77,8 @@ keyboard layout, wrong language, arabic keyboard, text converter, layout switche
 صحّح النص المكتوب على لغة الكيبورد الغلط باختصار واحد
 يعمل مع أي لغتين مثبتتين في Windows
 يبدّل لغة الكيبورد تلقائياً بعد التصحيح
-تراجع بضغط الاختصار مرة ثانية
+صحّح آخر السطر بدون تحديد أي شيء
+زر تراجع بعد كل قلب
 قائمة برامج مستثناة للألعاب والبرامج الخاصة
 واجهة بالعربي والإنجليزي
 يعمل مع بدء Windows ويبقى بجانب الساعة

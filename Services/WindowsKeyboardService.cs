@@ -13,6 +13,10 @@ public sealed class WindowsKeyboardService
     private const uint KeyEventKeyUp = 0x0002;
  
     private const ushort VkV = 0x56;  // This prevent Virtualkey for "V" 
+    private const ushort VkShift = 0x10;
+    private const ushort VkHome = 0x24;
+    private const ushort VkZ = 0x5A;
+    private const uint KeyEventExtendedKey = 0x0001;
 
 
 
@@ -80,6 +84,31 @@ public sealed class WindowsKeyboardService
         Debug.WriteLine($"Copy input events sent: {sentCount}");
 
         return sentCount == (uint)inputs.Length;
+    }
+
+    /// <summary>Shift+Home: selects from the caret back to the start of the line.</summary>
+    public bool SendSelectToLineStart() => SendCombination(VkShift, VkHome, extendedKey: true);
+
+    /// <summary>Ctrl+Z: undoes the paste in the active app.</summary>
+    public bool SendUndoShortcut() => SendCombination(VkControl, VkZ);
+
+    private static bool SendCombination(ushort modifier, ushort key, bool extendedKey = false)
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+
+        // Home is an "extended" key; without the flag Windows may treat it as NumPad 7.
+        var keyFlags = extendedKey ? KeyEventExtendedKey : 0;
+
+        var inputs = new[]
+        {
+            CreateKeyboardInput(modifier, 0),
+            CreateKeyboardInput(key, keyFlags),
+            CreateKeyboardInput(key, keyFlags | KeyEventKeyUp),
+            CreateKeyboardInput(modifier, KeyEventKeyUp)
+        };
+
+        return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Input>()) == (uint)inputs.Length;
     }
 
     private static Input CreateKeyboardInput( ushort virtualKey,uint flags)

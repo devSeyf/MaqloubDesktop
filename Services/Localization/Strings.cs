@@ -41,6 +41,8 @@ public sealed class Strings
     // Try it
     public string TryTitle => T("Try it", "جرّبه");
     public string TryHint(string shortcut) => T($"Select the text below and press {shortcut}.", $"حدد النص بالأسفل واضغط {shortcut} لتحويله.");
+    public string NoSelectionTip => T("Tip: nothing selected? Maqloub fixes the wrongly typed words at the end of the line.",
+                                      "نصيحة: لم تحدد شيئاً؟ مقلوب يصلح الكلمات المكتوبة غلط في آخر السطر.");
     public string TryHintNotRunning => T("Press Save first, then select the text below and press your shortcut.",
                                          "اضغط حفظ أولاً، ثم حدد النص بالأسفل واضغط الاختصار.");
 
@@ -49,6 +51,9 @@ public sealed class Strings
     public string StartWithWindows => T("Start with Windows", "التشغيل مع Windows");
     public string SwitchLayout => T("Switch keyboard layout after flipping", "تبديل لغة الكيبورد بعد القلب");
     public string SwitchLayoutHint => T("So you can keep typing in the right language.", "لتكمل الكتابة باللغة الصحيحة مباشرة.");
+    public string UndoToastOption => T("Show Undo after flipping", "إظهار زر التراجع بعد القلب");
+    public string UndoToastOptionHint => T("A small notification you can click to put the text back.",
+                                           "إشعار صغير تضغط عليه لإرجاع النص كما كان.");
     public string AppLanguage => T("App language", "لغة البرنامج");
     public string LanguageSystem => T("System default", "حسب النظام");
 
@@ -90,6 +95,9 @@ public sealed class Strings
     public string LegacyInstallToastTitle => T("Old Maqloub version found", "وُجدت نسخة قديمة من مقلوب");
     public string LegacyInstallToastText => T("An older Maqloub is still installed. Uninstall it from Settings > Apps so it doesn't start instead of this one.",
                                               "ما زالت نسخة قديمة من مقلوب مثبتة. أزلها من الإعدادات > التطبيقات حتى لا تعمل بدلاً من هذه النسخة.");
+    public string FlippedToastTitle(string layoutName) => T($"Flipped to {layoutName}", $"تم القلب إلى {layoutName}");
+    public string FlippedToastText => T("Not what you meant?", "ليس ما تقصده؟");
+    public string Undo => T("Undo", "تراجع");
     public string ShortcutLostToastTitle => T("Shortcut unavailable", "الاختصار غير متاح");
     public string ShortcutLostToastText => T("Another app took Maqloub's shortcut. Open Maqloub to choose a new one.",
                                              "برنامج آخر أخذ اختصار مقلوب. افتح مقلوب لتختار اختصاراً جديداً.");
