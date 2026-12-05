@@ -12,14 +12,18 @@ public sealed class SettingsService
 
     public SettingsService()
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Maqloub");
-         Directory.CreateDirectory(folder);    
-        _filePath = Path.Combine(folder,"settings.json");
+        // MAQLOUB_SETTINGS_DIR lets tests and tools use their own settings without touching the user's.
+        var folder = Environment.GetEnvironmentVariable("MAQLOUB_SETTINGS_DIR") is { Length: > 0 } overrideFolder
+            ? overrideFolder
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Maqloub");
+
+        Directory.CreateDirectory(folder);
+        _filePath = Path.Combine(folder, "settings.json");
     }
 
     public async Task SaveAsync(AppSettings settings)
     {
-        var json = JsonSerializer.Serialize(settings,new JsonSerializerOptions{WriteIndented = true});
+        var json = JsonSerializer.Serialize(settings, AppSettingsJsonContext.Default.AppSettings);
         await File.WriteAllTextAsync(_filePath,json);
     }
 
@@ -41,7 +45,7 @@ public sealed class SettingsService
         try
         {
             var json = await File.ReadAllTextAsync(_filePath);
-            return JsonSerializer.Deserialize<AppSettings>(json);
+            return JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings);
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {

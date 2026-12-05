@@ -12,13 +12,15 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <InternalsVisibleTo Include="Maqloub.Tests" />
   </ItemGroup>
 
-  <!-- The test project lives inside this folder; keep its files out of the app build. -->
+  <!-- Tests and dev tools live inside this folder; keep their files out of the app build. -->
   <ItemGroup>
-    <Compile Remove="Maqloub.Tests\**" />
-    <None Remove="Maqloub.Tests\**" />
-    <EmbeddedResource Remove="Maqloub.Tests\**" />
+    <Compile Remove="Maqloub.Tests\**;tools\**" />
+    <None Remove="Maqloub.Tests\**;tools\**" />
+    <EmbeddedResource Remove="Maqloub.Tests\**;tools\**" />
+    <AvaloniaXaml Remove="Maqloub.Tests\**;tools\**" />
   </ItemGroup>
 
   <ItemGroup>

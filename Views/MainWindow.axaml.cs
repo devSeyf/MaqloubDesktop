@@ -118,7 +118,26 @@ public partial class MainWindow : Window
         }
 
         Debug.WriteLine("Maqloub started in background.");
+        await ShowLegacyInstallHintOnceAsync();
         return true;
+    }
+
+    private async Task ShowLegacyInstallHintOnceAsync()
+    {
+        if (_savedSettings is null || _savedSettings.LegacyInstallHintShown || !StartupService.HasLegacyInstallStartup())
+            return;
+
+        ToastWindow.Show(S.LegacyInstallToastTitle, S.LegacyInstallToastText, isWarning: true, seconds: 12);
+
+        _savedSettings.LegacyInstallHintShown = true;
+        try
+        {
+            await _settingsService.SaveAsync(_savedSettings);
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Saving settings failed: {exception}");
+        }
     }
 
     private void LoadLayouts(AppSettings? settings)
@@ -394,7 +413,8 @@ public partial class MainWindow : Window
             StartWithWindows = startWithWindows,
             SwitchLayoutAfterFlip = SwitchLayoutToggle.IsChecked == true,
             ExcludedApps = _excludedApps.ToList(),
-            UiLanguage = Loc.Instance.Choice
+            UiLanguage = Loc.Instance.Choice,
+            LegacyInstallHintShown = _savedSettings?.LegacyInstallHintShown ?? false
         };
 
         try
@@ -482,7 +502,13 @@ public partial class MainWindow : Window
         }
 
         var converter = new LayoutConverter(first, second);
-        var phrase = SamplePhrase(first) ?? SamplePhrase(second) ?? "hello world";
+        // Prefer an Arabic phrase: typed on the wrong layout it becomes Latin letters,
+        // which looks clearly "wrong" to anyone (Arabic-looking gibberish is easy to misread).
+        var arabic = LayoutSelection.PrimaryLanguage(first.Id) == 0x01 ? first
+                   : LayoutSelection.PrimaryLanguage(second.Id) == 0x01 ? second
+                   : null;
+        var phrase = (arabic is null ? null : SamplePhrase(arabic))
+                     ?? SamplePhrase(first) ?? SamplePhrase(second) ?? "hello world";
         TryTextBox.Text = converter.Convert(phrase).Text;
     }
 
@@ -632,28 +658,48 @@ public partial class MainWindow : Window
         public override string ToString() => Name();
     }
 
+    // True while the code (not the user) changes the language list, so SelectionChanged
+    // doesn't call SetLanguage again - that would rebuild the list and loop forever.
+    private bool _isUpdatingLanguageList;
+
     private void FillLanguageComboBox()
     {
-        LanguageComboBox.ItemsSource = new[]
+        _isUpdatingLanguageList = true;
+        try
         {
-            new LanguageOption("system", () => S.LanguageSystem),
-            new LanguageOption("en", () => "English"),
-            new LanguageOption("ar", () => "العربية"),
-        };
-        SelectLanguageInComboBox(Loc.Instance.Choice);
+            LanguageComboBox.ItemsSource = new[]
+            {
+                new LanguageOption("system", () => S.LanguageSystem),
+                new LanguageOption("en", () => "English"),
+                new LanguageOption("ar", () => "العربية"),
+            };
+            LanguageComboBox.SelectedItem = FindLanguageOption(Loc.Instance.Choice);
+        }
+        finally
+        {
+            _isUpdatingLanguageList = false;
+        }
     }
 
     private void SelectLanguageInComboBox(string code)
     {
-        _isLoadingSettings = true;
-        LanguageComboBox.SelectedItem = (LanguageComboBox.ItemsSource as LanguageOption[])?
-            .FirstOrDefault(o => o.Code == code);
-        _isLoadingSettings = false;
+        _isUpdatingLanguageList = true;
+        try
+        {
+            LanguageComboBox.SelectedItem = FindLanguageOption(code);
+        }
+        finally
+        {
+            _isUpdatingLanguageList = false;
+        }
     }
+
+    private LanguageOption? FindLanguageOption(string code) =>
+        (LanguageComboBox.ItemsSource as LanguageOption[])?.FirstOrDefault(o => o.Code == code);
 
     private void LanguageComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_isLoadingSettings || LanguageComboBox.SelectedItem is not LanguageOption option)
+        if (_isUpdatingLanguageList || LanguageComboBox.SelectedItem is not LanguageOption option)
             return;
 
         Loc.Instance.SetLanguage(option.Code);
@@ -662,9 +708,7 @@ public partial class MainWindow : Window
     private void RefreshLocalizedTexts()
     {
         // "System default" is translated, so rebuild the language list.
-        var choice = Loc.Instance.Choice;
         FillLanguageComboBox();
-        SelectLanguageInComboBox(choice);
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         VersionText.Text = S.Version(version is null ? "1.0.0" : $"{version.Major}.{version.Minor}.{version.Build}");

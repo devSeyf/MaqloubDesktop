@@ -119,6 +119,11 @@ public sealed class WindowsGlobalHotkeyService
 
         var resumed = RegisterHotKey(_windowHandle, HotkeyId, _registeredModifiers, _registeredVirtualKey);
         Debug.WriteLine($"Global hotkey resumed: {resumed}");
+
+        // Another app took the shortcut while we had released it.
+        if (!resumed)
+            _isRegistered = false;
+
         return resumed;
     }
     private static uint ConvertModifiers(KeyModifiers modifiers)

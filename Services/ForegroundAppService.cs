@@ -132,7 +132,7 @@ public sealed class ForegroundAppService : IDisposable
         }
     }
 
-    private static bool IsProcessElevated(uint processId)
+    internal static bool IsProcessElevated(uint processId)
     {
         var process = OpenProcess(ProcessQueryLimitedInformation, false, processId);
         if (process == 0)

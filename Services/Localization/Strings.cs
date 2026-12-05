@@ -1,4 +1,4 @@
-namespace Maqloub.Services.Localization;
+﻿namespace Maqloub.Services.Localization;
 
 /// <summary>
 /// Every text shown in the app, in English and Arabic side by side.
@@ -40,7 +40,7 @@ public sealed class Strings
 
     // Try it
     public string TryTitle => T("Try it", "جرّبه");
-    public string TryHint(string shortcut) => T($"Select the text below and press {shortcut}.", $"حدد النص بالأسفل واضغط {shortcut}.");
+    public string TryHint(string shortcut) => T($"Select the text below and press {shortcut}.", $"حدد النص بالأسفل واضغط {shortcut} لتحويله.");
     public string TryHintNotRunning => T("Press Save first, then select the text below and press your shortcut.",
                                          "اضغط حفظ أولاً، ثم حدد النص بالأسفل واضغط الاختصار.");
 
@@ -83,10 +83,13 @@ public sealed class Strings
     // Toasts
     public string RunningToastTitle => T("Maqloub is running", "مقلوب يعمل");
     public string RunningToastText(string shortcut) => T($"Select text and press {shortcut}. Maqloub is in the tray, next to the clock.",
-                                                          $"حدد نصاً واضغط {shortcut}. ستجد مقلوب بجانب الساعة.");
+                                                          $"حدد نصاً واضغط {shortcut} لتحويله. ستجد مقلوب بجانب الساعة.");
     public string AdminToastTitle => T("Can't flip text here", "لا يمكن القلب هنا");
     public string AdminToastText => T("This app runs as administrator, so Windows doesn't let Maqloub change its text.",
                                       "هذا البرنامج يعمل كمسؤول، لذلك لا يسمح Windows لمقلوب بتعديل النص فيه.");
+    public string LegacyInstallToastTitle => T("Old Maqloub version found", "وُجدت نسخة قديمة من مقلوب");
+    public string LegacyInstallToastText => T("An older Maqloub is still installed. Uninstall it from Settings > Apps so it doesn't start instead of this one.",
+                                              "ما زالت نسخة قديمة من مقلوب مثبتة. أزلها من الإعدادات > التطبيقات حتى لا تعمل بدلاً من هذه النسخة.");
     public string ShortcutLostToastTitle => T("Shortcut unavailable", "الاختصار غير متاح");
     public string ShortcutLostToastText => T("Another app took Maqloub's shortcut. Open Maqloub to choose a new one.",
                                              "برنامج آخر أخذ اختصار مقلوب. افتح مقلوب لتختار اختصاراً جديداً.");

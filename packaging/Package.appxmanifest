@@ -23,7 +23,7 @@
     <DisplayName>Maqloub</DisplayName>
     <PublisherDisplayName>$PublisherDisplayName$</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
-    <Description>Flip text typed on the wrong keyboard layout (Arabic / English) with one shortcut.</Description>
+    <Description>Fix text typed on the wrong keyboard layout with one shortcut. Works with any two Windows keyboard layouts.</Description>
   </Properties>
 
   <Dependencies>

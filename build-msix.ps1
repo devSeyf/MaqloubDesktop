@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Builds an MSIX package of Maqloub for the Microsoft Store or for local testing.
 
@@ -77,9 +77,16 @@ Invoke-Tool "dotnet" @(
     "--self-contained", "true",
     "-p:PublishSingleFile=false",
     "-p:DebugType=none",
+    # Partial trimming removes unused code from framework/library assemblies that support it
+    # (the big win is the Windows SDK projection). The app's own code is kept as-is.
+    "-p:PublishTrimmed=true",
+    "-p:TrimMode=partial",
     "-p:Version=$($Version.Substring(0, $Version.LastIndexOf('.')))",
     "-o", $layout
 )
+
+# NuGet packages (SkiaSharp, HarfBuzzSharp) ship native debug symbols (~100 MB); users don't need them.
+Get-ChildItem $layout -Filter *.pdb -Recurse | Remove-Item -Force
 
 Write-Host "==> Adding manifest and images" -ForegroundColor Cyan
 Copy-Item (Join-Path $root "packaging\Images") (Join-Path $layout "Images") -Recurse

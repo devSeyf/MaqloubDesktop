@@ -51,6 +51,31 @@ public sealed class StartupService
         return GetCurrentPackageFullName(ref length, null) != AppModelErrorNoPackage;
     }
 
+    /// <summary>
+    /// True when this is the Store (MSIX) version but an older, separately installed Maqloub
+    /// is still set to start with Windows. The old copy would start first and keep this one from running.
+    /// </summary>
+    public static bool HasLegacyInstallStartup()
+    {
+        if (!IsPackaged || !OperatingSystem.IsWindows())
+            return false;
+
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath);
+            if (key?.GetValue(AppName) is not string command || string.IsNullOrWhiteSpace(command))
+                return false;
+
+            var path = command.Trim().Trim('"');
+            return !path.StartsWith(AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Checking for an old Maqloub install failed: {exception.Message}");
+            return false;
+        }
+    }
+
     public async Task<StartupResult> SetEnabledAsync(bool enable)
     {
         if (!OperatingSystem.IsWindows())

@@ -157,8 +157,14 @@
                                     HorizontalContentAlignment="Center"
                                     ToolTip.Tip="{Binding S.Swap}"
                                     Click="SwapButton_Click">
-                                <PathIcon Width="16" Height="16"
-                                          Data="M7 4 L3 8 L7 12 M3 8 H17 M17 20 L21 16 L17 12 M21 16 H7"/>
+                                <!-- Stroked arrows (PathIcon fills shapes, so open lines would barely show). -->
+                                <Path Width="18" Height="18"
+                                      Stretch="Uniform"
+                                      Stroke="{Binding $parent[Button].Foreground}"
+                                      StrokeThickness="2"
+                                      StrokeLineCap="Round"
+                                      StrokeJoin="Round"
+                                      Data="M7 4 L3 8 L7 12 M3 8 H17 M17 12 L21 16 L17 20 M21 16 H7"/>
                             </Button>
 
                             <ComboBox Grid.Column="2"

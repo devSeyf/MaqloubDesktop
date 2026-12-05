@@ -24,6 +24,9 @@ public sealed class AppSettings
     /// <summary>"system", "en" or "ar".</summary>
     public string UiLanguage { get; set; } = "system";
 
+    /// <summary>The "uninstall the old version" message was already shown once.</summary>
+    public bool LegacyInstallHintShown { get; set; }
+
     // ---- Settings from version 1.0 (kept only to migrate them) ----
 
     /// <summary>Old: "Arabic" or "English".</summary>
