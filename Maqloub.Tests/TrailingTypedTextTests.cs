@@ -6,7 +6,7 @@ namespace Maqloub.Tests;
 // With nothing selected, Maqloub takes the line up to the caret and flips only the wrongly typed end.
 public class TrailingTypedTextTests
 {
-    private readonly LayoutConverter _converter = new(Arabic101, UsEnglish);
+    private readonly LayoutSet _converter = new(new[] { Arabic101, UsEnglish });
 
     private string Trailing(string line) => line[_converter.FindTrailingTypedStart(line)..];
 

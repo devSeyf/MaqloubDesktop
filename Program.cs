@@ -42,13 +42,7 @@ sealed class Program
             return;
         }
 
-#if DEBUG
-        // Debug builds also write Debug.WriteLine output to %TEMP%\Maqloub-debug.log
-        // so the app can be diagnosed without an attached debugger.
-        System.Diagnostics.Trace.Listeners.Add(new System.Diagnostics.TextWriterTraceListener(
-            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Maqloub-debug.log")));
-        System.Diagnostics.Trace.AutoFlush = true;
-#endif
+        Services.LogFile.Start();
 
         ListenForShowWindowRequests(showWindowEvent);
 

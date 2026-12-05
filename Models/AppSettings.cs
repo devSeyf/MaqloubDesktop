@@ -9,6 +9,9 @@ public sealed class AppSettings
 
     public string SecondLayoutId { get; set; } = string.Empty;
 
+    /// <summary>Optional third layout ("" = none). Pressing the shortcut again moves to the next layout.</summary>
+    public string ThirdLayoutId { get; set; } = string.Empty;
+
     public string ShortcutKey { get; set; } = string.Empty;
 
     public string ShortcutModifiers { get; set; } = string.Empty;

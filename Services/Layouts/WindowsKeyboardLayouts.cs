@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -87,7 +87,7 @@ public static class WindowsKeyboardLayouts
             }
             catch (Exception exception)
             {
-                Debug.WriteLine($"Skipping keyboard layout 0x{handle:X}: {exception.Message}");
+                Trace.WriteLine($"Skipping keyboard layout 0x{handle:X}: {exception.Message}");
             }
         }
 

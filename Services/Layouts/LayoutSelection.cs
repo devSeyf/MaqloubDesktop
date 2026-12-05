@@ -1,4 +1,4 @@
-using Maqloub.Models;
+﻿using Maqloub.Models;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -33,6 +33,14 @@ public static class LayoutSelection
             second = installed.FirstOrDefault(l => l != first);
 
         return (first, second);
+    }
+
+    /// <summary>The optional third layout, if it's installed and differs from the other two.</summary>
+    public static KeyboardLayoutMap? ResolveThird(AppSettings? settings, IReadOnlyList<KeyboardLayoutMap> installed,
+                                                  KeyboardLayoutMap? first, KeyboardLayoutMap? second)
+    {
+        var third = FindById(installed, settings?.ThirdLayoutId);
+        return third is null || third == first || third == second ? null : third;
     }
 
     /// <summary>Primary language of a layout ID, e.g. "00000401" -> 0x01 (Arabic).</summary>

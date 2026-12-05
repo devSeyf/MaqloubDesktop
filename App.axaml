@@ -21,6 +21,8 @@
                       Clicked="OpenWindow_OnClick">
                 <TrayIcon.Menu>
                     <NativeMenu>
+                        <NativeMenuItem Header="Pause" Click="TogglePause_OnClick"/>
+                        <NativeMenuItemSeparator/>
                         <NativeMenuItem Header="Settings" Click="OpenSettings_OnClick"/>
                         <NativeMenuItem Header="Reset settings" Click="ResetSettings_OnClick"/>
                         <NativeMenuItemSeparator/>

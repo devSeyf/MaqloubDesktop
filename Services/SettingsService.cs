@@ -10,14 +10,25 @@ public sealed class SettingsService
 {
     private readonly string _filePath;
 
+    /// <summary>
+    /// %APPDATA%\Maqloub. MAQLOUB_SETTINGS_DIR lets tests and tools use their own folder without touching the user's.
+    /// </summary>
+    public static string SettingsFolder
+    {
+        get
+        {
+            var folder = Environment.GetEnvironmentVariable("MAQLOUB_SETTINGS_DIR") is { Length: > 0 } overrideFolder
+                ? overrideFolder
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Maqloub");
+
+            Directory.CreateDirectory(folder);
+            return folder;
+        }
+    }
+
     public SettingsService()
     {
-        // MAQLOUB_SETTINGS_DIR lets tests and tools use their own settings without touching the user's.
-        var folder = Environment.GetEnvironmentVariable("MAQLOUB_SETTINGS_DIR") is { Length: > 0 } overrideFolder
-            ? overrideFolder
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Maqloub");
-
-        Directory.CreateDirectory(folder);
+        var folder = SettingsFolder;
         _filePath = Path.Combine(folder, "settings.json");
     }
 
@@ -50,7 +61,7 @@ public sealed class SettingsService
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
             // A corrupt or unreadable settings file should not crash the app.
-            System.Diagnostics.Debug.WriteLine($"Failed to load settings: {exception.Message}");
+            System.Diagnostics.Trace.WriteLine($"Failed to load settings: {exception.Message}");
             return null;
         }
     }

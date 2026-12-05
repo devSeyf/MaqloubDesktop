@@ -27,6 +27,10 @@ public sealed class Strings
     // Layouts
     public string LayoutsTitle => T("Keyboard layouts", "لغات الكيبورد");
     public string LayoutsHint => T("Maqloub flips text between these two layouts.", "مقلوب يقلب النص بين هاتين اللغتين.");
+    public string ThirdLayoutPlaceholder => T("Third layout (optional)", "لغة ثالثة (اختياري)");
+    public string ThirdLayoutHint => T("With three layouts, press the shortcut again to try the next one.",
+                                       "مع ثلاث لغات، اضغط الاختصار مرة ثانية لتجربة اللغة التالية.");
+    public string CapsFixedToastTitle => T("Caps Lock fixed", "تم تصحيح Caps Lock");
     public string Swap => T("Swap", "تبديل");
     public string OneLayoutWarning => T("Windows has only one keyboard layout. Add a second one to use Maqloub.",
                                         "يوجد في Windows لغة كيبورد واحدة فقط. أضف لغة ثانية لتستخدم مقلوب.");
@@ -66,6 +70,18 @@ public sealed class Strings
     public string Add => T("Add", "إضافة");
     public string Remove => T("Remove", "إزالة");
 
+    // About
+    public string AboutTitle => T("About Maqloub", "حول مقلوب");
+    public string AboutText(string version) => T($"Version {version} · Free, offline, no data collected.",
+                                                 $"الإصدار {version} · مجاني، بدون إنترنت، ولا يجمع أي بيانات.");
+    public string Stats(int total, int month) => total == 0
+        ? T("Your fixed words will be counted here.", "سيظهر هنا عدد الكلمات التي صححتها.")
+        : T($"You've fixed {total:N0} words ({month:N0} this month).", $"صححت {total:N0} كلمة ({month:N0} هذا الشهر).");
+    public string RateInStore => T("Rate in the Store", "قيّم في المتجر");
+    public string SendFeedback => T("Send feedback", "أرسل ملاحظة");
+    public string PrivacyPolicy => T("Privacy policy", "سياسة الخصوصية");
+    public string OpenLog => T("Open log file", "افتح ملف السجل");
+
     // Footer
     public string Save => T("Save", "حفظ");
     public string Version(string version) => T($"Version {version}", $"الإصدار {version}");
@@ -98,11 +114,17 @@ public sealed class Strings
     public string FlippedToastTitle(string layoutName) => T($"Flipped to {layoutName}", $"تم القلب إلى {layoutName}");
     public string FlippedToastText => T("Not what you meant?", "ليس ما تقصده؟");
     public string Undo => T("Undo", "تراجع");
+    public string RatingToastTitle => T("Enjoying Maqloub?", "هل أعجبك مقلوب؟");
+    public string RatingToastText => T("A quick rating in the Store helps a lot.", "تقييم سريع في المتجر يساعدنا كثيراً.");
+    public string Rate => T("Rate", "قيّم");
     public string ShortcutLostToastTitle => T("Shortcut unavailable", "الاختصار غير متاح");
     public string ShortcutLostToastText => T("Another app took Maqloub's shortcut. Open Maqloub to choose a new one.",
                                              "برنامج آخر أخذ اختصار مقلوب. افتح مقلوب لتختار اختصاراً جديداً.");
 
     // Tray menu
+    public string TrayPause => T("Pause Maqloub", "إيقاف مقلوب مؤقتاً");
+    public string TrayResume => T("Resume Maqloub", "تشغيل مقلوب");
+    public string StatusPaused => T("Paused", "موقوف مؤقتاً");
     public string TraySettings => T("Settings", "الإعدادات");
     public string TrayReset => T("Reset settings", "إعادة ضبط الإعدادات");
     public string TrayExit => T("Exit Maqloub", "إغلاق مقلوب");

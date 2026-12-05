@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Maqloub.Models;
 using Maqloub.Services;
 using Maqloub.Services.Layouts;
@@ -39,8 +40,16 @@ public partial class MainWindow : Window
 
     // ---- What is running right now (applied on Save / at startup) ----
     private AppSettings? _savedSettings;
-    private LayoutConverter? _converter;
+    private LayoutSet? _layouts;
     private bool _isRunning;
+    private bool _isPausedByUser;
+    private readonly UsageService _usage = new();
+
+    /// <summary>Raised when the user pauses/resumes, or Maqloub starts/stops (the tray menu follows it).</summary>
+    public event Action? PausedChanged;
+
+    public bool IsPaused => _isPausedByUser;
+    public bool CanPause => _isRunning;
     private string _activeShortcutText = string.Empty;
     private bool _switchLayoutAfterFlip = true;
     private bool _showUndoToast = true;
@@ -48,9 +57,12 @@ public partial class MainWindow : Window
 
     // ---- Conversion state ----
     private bool _isConverting;
-    private string? _lastConversionInput;
-    private string? _lastConversionOutput;
-    private KeyboardLayoutMap? _lastConversionSource;
+    // The last flip, so pressing the shortcut again on its result can try the next layout
+    // (with three layouts) and finally put back the exact original text.
+    // (Converting back isn't always exact: "لا" can come from the B key or from G then H.)
+    private sealed record LastFlip(string Prefix, string Original, string Output, KeyboardLayoutMap? Source,
+                                   Queue<KeyboardLayoutMap> NextTargets);
+    private LastFlip? _lastFlip;
 
     private bool _allowClose;
     private bool _isRecordingShortcut;
@@ -95,7 +107,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            Debug.WriteLine($"Loading settings failed: {exception}");
+            Trace.WriteLine($"Loading settings failed: {exception}");
         }
 
         Loc.Instance.SetLanguage(_savedSettings?.UiLanguage);
@@ -105,7 +117,7 @@ public partial class MainWindow : Window
 
         if (_savedSettings is null)
         {
-            Debug.WriteLine("No saved settings found. Showing first-run setup.");
+            Trace.WriteLine("No saved settings found. Showing first-run setup.");
             ApplyFirstRunDefaults();
             return false;
         }
@@ -118,7 +130,7 @@ public partial class MainWindow : Window
             return false;
         }
 
-        Debug.WriteLine("Maqloub started in background.");
+        Trace.WriteLine("Maqloub started in background.");
         await ShowLegacyInstallHintOnceAsync();
         return true;
     }
@@ -137,7 +149,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            Debug.WriteLine($"Saving settings failed: {exception}");
+            Trace.WriteLine($"Saving settings failed: {exception}");
         }
     }
 
@@ -152,12 +164,17 @@ public partial class MainWindow : Window
         var (first, second) = LayoutSelection.Resolve(settings, _installedLayouts);
         FirstLayoutComboBox.SelectedItem = first;
         SecondLayoutComboBox.SelectedItem = second;
+
+        ThirdLayoutComboBox.ItemsSource = _installedLayouts;
+        ThirdLayoutComboBox.SelectedItem = LayoutSelection.ResolveThird(settings, _installedLayouts, first, second);
         _isLoadingSettings = false;
 
         OneLayoutPanel.IsVisible = _installedLayouts.Count < 2;
+        ThirdLayoutPanel.IsVisible = _installedLayouts.Count >= 3;
+        ClearThirdLayoutButton.IsVisible = ThirdLayoutComboBox.SelectedItem is not null;
         UpdateTrySample();
 
-        Debug.WriteLine($"Installed layouts: {string.Join(", ", _installedLayouts.Select(l => $"{l.DisplayName} [{l.Id}]"))}");
+        Trace.WriteLine($"Installed layouts: {string.Join(", ", _installedLayouts.Select(l => $"{l.DisplayName} [{l.Id}]"))}");
     }
 
     private void ShowSettingsInWindow(AppSettings settings)
@@ -229,13 +246,17 @@ public partial class MainWindow : Window
             return false;
         }
 
-        _converter = new LayoutConverter(first, second);
+        var layouts = new List<KeyboardLayoutMap> { first, second };
+        if (ThirdLayoutComboBox.SelectedItem is KeyboardLayoutMap third && third != first && third != second)
+            layouts.Add(third);
+        _layouts = new LayoutSet(layouts);
         _activeShortcutText = FormatShortcut(_selectedShortcutModifiers, _selectedShortcutKey.Value);
         _switchLayoutAfterFlip = SwitchLayoutToggle.IsChecked == true;
         _showUndoToast = UndoToastToggle.IsChecked == true;
         _activeExcludedApps = new HashSet<string>(_excludedApps, StringComparer.OrdinalIgnoreCase);
-        _lastConversionInput = _lastConversionOutput = null;
+        _lastFlip = null;
 
+        _isPausedByUser = false;
         SetRunning(true);
 
         // If an excluded app is in front right now, release the shortcut immediately.
@@ -250,7 +271,7 @@ public partial class MainWindow : Window
 
     private async void GlobalHotkeyService_HotkeyPressed()
     {
-        if (_isConverting || _converter is null)
+        if (_isConverting || _layouts is null)
             return;
 
         if (_activeExcludedApps.Contains(_foregroundApps.GetForegroundProcessName() ?? string.Empty))
@@ -296,21 +317,21 @@ public partial class MainWindow : Window
                 var line = await CopyLineBeforeCaretAsync(clipboard);
                 if (string.IsNullOrWhiteSpace(line))
                 {
-                    Debug.WriteLine("No selected text and nothing before the caret.");
+                    Trace.WriteLine("No selected text and nothing before the caret.");
                     return;
                 }
 
-                // The exact-undo text below is a whole line too, so check it before splitting.
-                if (line == _lastConversionOutput)
+                // Our own last result is a whole line too: keep it whole so "press again" works.
+                if (line == _lastFlip?.Output)
                 {
                     selectedText = line;
                 }
                 else
                 {
-                    var start = _converter.FindTrailingTypedStart(line);
+                    var start = _layouts.FindTrailingTypedStart(line);
                     if (start >= line.Length)
                     {
-                        Debug.WriteLine("Nothing to flip at the end of the line.");
+                        Trace.WriteLine("Nothing to flip at the end of the line.");
                         return;
                     }
 
@@ -322,34 +343,60 @@ public partial class MainWindow : Window
 
             if (string.IsNullOrWhiteSpace(selectedText))
             {
-                Debug.WriteLine("No selected text was copied.");
+                Trace.WriteLine("No selected text was copied.");
                 return;
             }
 
-            string convertedText;
-            KeyboardLayoutMap targetLayout;
             var pastedInput = keptPrefix + selectedText;
+            string convertedText;
+            KeyboardLayoutMap? targetLayout;   // null: no keyboard change (Caps Lock fix)
+            KeyboardLayoutMap? undoLayout;     // the layout to go back to on Undo
+            string kind;
 
-            // Pressing the shortcut again on our own output restores the exact original text.
-            // (Converting back isn't always exact: "لا" can come from the B key or from G then H.)
-            if (pastedInput == _lastConversionOutput && _lastConversionInput is not null && _lastConversionSource is not null)
+            if (_lastFlip is { } last && pastedInput == last.Output)
             {
-                convertedText = _lastConversionInput;
-                targetLayout = _lastConversionSource;
+                // Pressed again on our own result: the next layout, then the exact original.
+                undoLayout = null;
+                if (last.NextTargets.Count > 0 && last.Source is not null)
+                {
+                    targetLayout = last.NextTargets.Dequeue();
+                    convertedText = last.Prefix + _layouts.Convert(last.Original, last.Source, targetLayout);
+                    _lastFlip = last with { Output = convertedText };
+                    kind = "next layout";
+                }
+                else
+                {
+                    targetLayout = last.Source;
+                    convertedText = last.Prefix + last.Original;
+                    _lastFlip = null;
+                    kind = "restore";
+                }
+            }
+            else if (CaseFixer.TryFixInvertedCaps(selectedText, out var fixedCase))
+            {
+                convertedText = keptPrefix + fixedCase;
+                targetLayout = undoLayout = null;
+                _lastFlip = new LastFlip(keptPrefix, selectedText, convertedText, null, new Queue<KeyboardLayoutMap>());
+                _keyboardService.TurnOffCapsLock();
+                kind = "caps lock";
             }
             else
             {
-                var result = _converter.Convert(selectedText, activeLayoutId);
-                convertedText = keptPrefix + result.Text;
-                targetLayout = result.Target;
+                var plan = _layouts.MakePlan(selectedText, activeLayoutId);
+                targetLayout = plan.Targets[0];
+                undoLayout = plan.Source;
+                convertedText = keptPrefix + _layouts.Convert(selectedText, plan.Source, targetLayout);
+                _lastFlip = new LastFlip(keptPrefix, selectedText, convertedText, plan.Source,
+                                         new Queue<KeyboardLayoutMap>(plan.Targets.Skip(1)));
+                kind = "layout";
             }
 
-            var sourceLayout = targetLayout == _converter.First ? _converter.Second : _converter.First;
-            _lastConversionSource = sourceLayout;
-            _lastConversionInput = pastedInput;
-            _lastConversionOutput = convertedText;
-
-            Debug.WriteLine($"Converted: {pastedInput} -> {convertedText} ({targetLayout.DisplayName})");
+#if DEBUG
+            Trace.WriteLine($"Flip ({kind}): {pastedInput} -> {convertedText} ({targetLayout?.DisplayName ?? "-"})");
+#else
+            // Never write the user's text to the log file.
+            Trace.WriteLine($"Flip ({kind}): {pastedInput.Length} characters -> {targetLayout?.DisplayName ?? "-"}");
+#endif
 
             await clipboard.SetTextAsync(convertedText);
             await Task.Delay(100);
@@ -359,18 +406,22 @@ public partial class MainWindow : Window
             // Give the target app time to read the clipboard before restoring it.
             await Task.Delay(300);
 
-            if (_switchLayoutAfterFlip)
+            if (_switchLayoutAfterFlip && targetLayout is not null)
                 WindowsKeyboardLayouts.SwitchForegroundWindow(targetLayout);
 
-            if (_showUndoToast)
+            if (kind is "layout" or "caps lock" && _usage.RecordFlip(selectedText))
+                ShowRatingRequestLater();
+
+            if (_showUndoToast && kind is "layout" or "caps lock" or "next layout")
             {
-                ToastWindow.Show(S.FlippedToastTitle(targetLayout.DisplayName), S.FlippedToastText, seconds: 5,
-                                 actionText: S.Undo, action: () => UndoLastFlip(targetWindow, sourceLayout));
+                var title = targetLayout is null ? S.CapsFixedToastTitle : S.FlippedToastTitle(targetLayout.DisplayName);
+                ToastWindow.Show(title, S.FlippedToastText, seconds: 5,
+                                 actionText: S.Undo, action: () => UndoLastFlip(targetWindow, undoLayout));
             }
         }
         catch (Exception exception)
         {
-            Debug.WriteLine($"Conversion failed: {exception}");
+            Trace.WriteLine($"Conversion failed: {exception}");
         }
         finally
         {
@@ -382,7 +433,7 @@ public partial class MainWindow : Window
                 }
                 catch (Exception exception)
                 {
-                    Debug.WriteLine($"Clipboard restore failed: {exception}");
+                    Trace.WriteLine($"Clipboard restore failed: {exception}");
                 }
             }
 
@@ -422,8 +473,40 @@ public partial class MainWindow : Window
         return await WaitForClipboardTextAsync(clipboard, TimeSpan.FromMilliseconds(600));
     }
 
+    // Asked once, after the 20th flip: wait for the Undo toast to go away first.
+    private void ShowRatingRequestLater()
+    {
+        DispatcherTimer.RunOnce(
+            () => ToastWindow.Show(S.RatingToastTitle, S.RatingToastText, seconds: 10,
+                                   actionText: S.Rate, action: () => AppLinks.OpenStoreReview()),
+            TimeSpan.FromSeconds(6));
+    }
+
+    // ---- About card ----
+
+    private void RefreshAbout()
+    {
+        var version = Assembly.GetExecutingAssembly().GetName().Version;
+        AboutVersionText.Text = S.AboutText(version is null ? "1.0.0" : $"{version.Major}.{version.Minor}.{version.Build}");
+        StatsText.Text = S.Stats(_usage.Stats.TotalWords, _usage.WordsThisMonth);
+        RateButton.IsVisible = StartupService.IsPackaged;
+    }
+
+    private void Rate_Click(object? sender, RoutedEventArgs e) => AppLinks.OpenStoreReview();
+    private void Feedback_Click(object? sender, RoutedEventArgs e) => AppLinks.Open(AppLinks.Feedback);
+    private void Privacy_Click(object? sender, RoutedEventArgs e) => AppLinks.Open(AppLinks.PrivacyPolicy);
+
+    // Opened from inside Maqloub on purpose: for the Store version Windows may keep the file
+    // in the app's private storage, which only Maqloub (and apps it starts) can see.
+    private void OpenLog_Click(object? sender, RoutedEventArgs e)
+    {
+        System.Diagnostics.Trace.Flush();
+        if (!AppLinks.Open(LogFile.FilePath))
+            AppLinks.Open(LogFile.Folder);
+    }
+
     // The toast's Undo button: Ctrl+Z in the app the text is in, and switch the keyboard back.
-    private async void UndoLastFlip(nint targetWindow, KeyboardLayoutMap sourceLayout)
+    private async void UndoLastFlip(nint targetWindow, KeyboardLayoutMap? sourceLayout)
     {
         if (_isConverting)
             return;
@@ -435,19 +518,19 @@ public partial class MainWindow : Window
             await Task.Delay(80);
 
             _keyboardService.SendUndoShortcut();
-            _lastConversionInput = _lastConversionOutput = null;
+            _lastFlip = null;
 
-            if (_switchLayoutAfterFlip)
+            if (_switchLayoutAfterFlip && sourceLayout is not null)
             {
                 await Task.Delay(50);
                 WindowsKeyboardLayouts.SwitchForegroundWindow(sourceLayout);
             }
 
-            Debug.WriteLine("Undo: sent Ctrl+Z.");
+            Trace.WriteLine("Undo: sent Ctrl+Z.");
         }
         catch (Exception exception)
         {
-            Debug.WriteLine($"Undo failed: {exception}");
+            Trace.WriteLine($"Undo failed: {exception}");
         }
         finally
         {
@@ -458,7 +541,7 @@ public partial class MainWindow : Window
     // Excluded apps get the key combination themselves: release the shortcut while they are in front.
     private void ForegroundApps_ForegroundChanged(string? processName)
     {
-        if (!_isRunning || _isRecordingShortcut)
+        if (!_isRunning || _isRecordingShortcut || _isPausedByUser)
             return;
 
         if (processName is not null && _activeExcludedApps.Contains(processName))
@@ -501,6 +584,7 @@ public partial class MainWindow : Window
         {
             FirstLayoutId = ((KeyboardLayoutMap)FirstLayoutComboBox.SelectedItem!).Id,
             SecondLayoutId = ((KeyboardLayoutMap)SecondLayoutComboBox.SelectedItem!).Id,
+            ThirdLayoutId = (ThirdLayoutComboBox.SelectedItem as KeyboardLayoutMap)?.Id ?? string.Empty,
             ShortcutKey = _selectedShortcutKey!.Value.ToString(),
             ShortcutModifiers = _selectedShortcutModifiers.ToString(),
             StartWithWindows = startWithWindows,
@@ -517,7 +601,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            Debug.WriteLine($"Saving settings failed: {exception}");
+            Trace.WriteLine($"Saving settings failed: {exception}");
             ShowStatus(S.SaveFailed, isError: true);
             return;
         }
@@ -543,8 +627,15 @@ public partial class MainWindow : Window
 
     private void Layout_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
+        ClearThirdLayoutButton.IsVisible = ThirdLayoutComboBox.SelectedItem is not null;
+
         if (!_isLoadingSettings)
             UpdateTrySample();
+    }
+
+    private void ClearThirdLayout_Click(object? sender, RoutedEventArgs e)
+    {
+        ThirdLayoutComboBox.SelectedItem = null;
     }
 
     private void SwapButton_Click(object? sender, RoutedEventArgs e)
@@ -564,7 +655,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            Debug.WriteLine($"Opening language settings failed: {exception}");
+            Trace.WriteLine($"Opening language settings failed: {exception}");
         }
     }
 
@@ -579,6 +670,7 @@ public partial class MainWindow : Window
         {
             FirstLayoutId = (FirstLayoutComboBox.SelectedItem as KeyboardLayoutMap)?.Id ?? string.Empty,
             SecondLayoutId = (SecondLayoutComboBox.SelectedItem as KeyboardLayoutMap)?.Id ?? string.Empty,
+            ThirdLayoutId = (ThirdLayoutComboBox.SelectedItem as KeyboardLayoutMap)?.Id ?? string.Empty,
         };
 
         LoadLayouts(current);
@@ -809,6 +901,7 @@ public partial class MainWindow : Window
 
         SetRunning(_isRunning);
         RefreshTryHint();
+        RefreshAbout();
 
         if (_isRecordingShortcut)
             ShortcutTextBox.Text = S.ShortcutRecording;
@@ -830,12 +923,39 @@ public partial class MainWindow : Window
     private void SetRunning(bool running)
     {
         _isRunning = running;
+        if (!running)
+            _isPausedByUser = false;
 
-        StatusText.Text = running ? S.StatusRunning : S.StatusNotRunning;
-        StatusDot.Fill = new SolidColorBrush(Color.Parse(running ? "#4ADE80" : "#8A8A99"));
-        StatusPill.Background = new SolidColorBrush(Color.Parse(running ? "#173524" : "#2A2A33"));
+        var paused = running && _isPausedByUser;
+        StatusText.Text = paused ? S.StatusPaused : running ? S.StatusRunning : S.StatusNotRunning;
+        StatusDot.Fill = new SolidColorBrush(Color.Parse(paused ? "#FFB347" : running ? "#4ADE80" : "#8A8A99"));
+        StatusPill.Background = new SolidColorBrush(Color.Parse(paused ? "#3A2E1A" : running ? "#173524" : "#2A2A33"));
 
         RefreshTryHint();
+        PausedChanged?.Invoke();
+    }
+
+    /// <summary>Tray menu "Pause / Resume": releases the shortcut until the user turns it back on.</summary>
+    public void TogglePause()
+    {
+        if (!_isRunning)
+            return;
+
+        if (_isPausedByUser)
+        {
+            _isPausedByUser = false;
+            Trace.WriteLine("Resumed by the user.");
+            // Takes the shortcut back, unless an excluded app is in front.
+            ForegroundApps_ForegroundChanged(_foregroundApps.GetForegroundProcessName());
+        }
+        else
+        {
+            _isPausedByUser = true;
+            _globalHotkeyService.Pause();
+            Trace.WriteLine("Paused by the user.");
+        }
+
+        SetRunning(_isRunning);
     }
 
     private void ShowStatus(string message, bool isError)
@@ -849,6 +969,7 @@ public partial class MainWindow : Window
     {
         // Keyboards may have been added or removed in Windows since last time.
         RefreshLayoutsKeepingSelection();
+        RefreshAbout();
 
         WindowState = WindowState.Normal;
         Show();
@@ -878,7 +999,7 @@ public partial class MainWindow : Window
         _settingsService.Delete();
 
         _savedSettings = null;
-        _converter = null;
+        _layouts = null;
         SetRunning(false);
         StatusTextBlock.IsVisible = false;
 

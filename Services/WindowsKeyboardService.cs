@@ -16,6 +16,10 @@ public sealed class WindowsKeyboardService
     private const ushort VkShift = 0x10;
     private const ushort VkHome = 0x24;
     private const ushort VkZ = 0x5A;
+    private const ushort VkCapital = 0x14;
+
+    [DllImport("user32.dll")]
+    private static extern short GetKeyState(int virtualKey);
     private const uint KeyEventExtendedKey = 0x0001;
 
 
@@ -81,13 +85,27 @@ public sealed class WindowsKeyboardService
             inputs,
             Marshal.SizeOf<Input>());
 
-        Debug.WriteLine($"Copy input events sent: {sentCount}");
+        Trace.WriteLine($"Copy input events sent: {sentCount}");
 
         return sentCount == (uint)inputs.Length;
     }
 
     /// <summary>Shift+Home: selects from the caret back to the start of the line.</summary>
     public bool SendSelectToLineStart() => SendCombination(VkShift, VkHome, extendedKey: true);
+
+    /// <summary>Turns Caps Lock off if it's on (after fixing text typed with it on by mistake).</summary>
+    public void TurnOffCapsLock()
+    {
+        if (!OperatingSystem.IsWindows() || (GetKeyState(VkCapital) & 1) == 0)
+            return;
+
+        var inputs = new[]
+        {
+            CreateKeyboardInput(VkCapital, 0),
+            CreateKeyboardInput(VkCapital, KeyEventKeyUp)
+        };
+        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Input>());
+    }
 
     /// <summary>Ctrl+Z: undoes the paste in the active app.</summary>
     public bool SendUndoShortcut() => SendCombination(VkControl, VkZ);
@@ -198,7 +216,7 @@ public sealed class WindowsKeyboardService
             inputs,
             Marshal.SizeOf<Input>());
 
-        Debug.WriteLine($"Paste input events sent: {sentCount}");
+        Trace.WriteLine($"Paste input events sent: {sentCount}");
 
         return sentCount == (uint)inputs.Length;
     }

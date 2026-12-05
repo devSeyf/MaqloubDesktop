@@ -71,7 +71,7 @@ public sealed class StartupService
         }
         catch (Exception exception)
         {
-            Debug.WriteLine($"Checking for an old Maqloub install failed: {exception.Message}");
+            Trace.WriteLine($"Checking for an old Maqloub install failed: {exception.Message}");
             return false;
         }
     }
@@ -87,12 +87,12 @@ public sealed class StartupService
                 ? await SetPackagedStartupAsync(enable)
                 : SetRegistryStartup(enable);
 
-            Debug.WriteLine($"Windows startup ({(IsPackaged ? "MSIX" : "registry")}): {result}");
+            Trace.WriteLine($"Windows startup ({(IsPackaged ? "MSIX" : "registry")}): {result}");
             return result;
         }
         catch (Exception exception)
         {
-            Debug.WriteLine($"Updating Windows startup failed: {exception}");
+            Trace.WriteLine($"Updating Windows startup failed: {exception}");
             return StartupResult.Failed;
         }
     }

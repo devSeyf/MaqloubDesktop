@@ -22,6 +22,8 @@ Select the text, press your shortcut (Ctrl + Shift + Space by default), and Maql
 • Nothing selected? It fixes the wrongly typed words at the end of the line.
 • Undo button after every flip, or press the shortcut again.
 • Switches your keyboard layout for you after flipping (optional).
+• Fixes Caps Lock mistakes too: hELLO becomes Hello.
+• Optional third layout: press the shortcut again to try the next one.
 • Excluded apps: turn the shortcut off in games or apps that use the same keys.
 • English and Arabic interface.
 • Starts with Windows and stays quietly in the tray.
@@ -36,6 +38,8 @@ Works with any two installed Windows keyboard layouts
 Switches the keyboard layout automatically after fixing
 Fix the end of the line without selecting anything
 Undo button after every flip
+Fixes text typed with Caps Lock on by mistake
+Optional third keyboard layout
 Excluded apps list for games and special apps
 English and Arabic interface
 Starts with Windows, lives in the tray
@@ -65,6 +69,8 @@ keyboard layout, wrong language, arabic keyboard, text converter, layout switche
 • لم تحدد شيئاً؟ يصلح الكلمات المكتوبة غلط في آخر السطر.
 • زر تراجع بعد كل قلب، أو اضغط الاختصار مرة ثانية.
 • يبدّل لغة الكيبورد تلقائياً بعد القلب (اختياري).
+• يصحح النص المكتوب وCaps Lock شغّال بالغلط: hELLO تصبح Hello.
+• لغة ثالثة اختيارية: اضغط الاختصار مرة ثانية لتجربة اللغة التالية.
 • قائمة برامج مستثناة: أوقف الاختصار داخل الألعاب أو البرامج التي تستخدم نفس الأزرار.
 • واجهة بالعربي والإنجليزي.
 • يعمل مع بدء تشغيل Windows ويبقى بهدوء بجانب الساعة.
@@ -79,6 +85,8 @@ keyboard layout, wrong language, arabic keyboard, text converter, layout switche
 يبدّل لغة الكيبورد تلقائياً بعد التصحيح
 صحّح آخر السطر بدون تحديد أي شيء
 زر تراجع بعد كل قلب
+يصحح النص المكتوب مع Caps Lock
+يدعم لغة كيبورد ثالثة
 قائمة برامج مستثناة للألعاب والبرامج الخاصة
 واجهة بالعربي والإنجليزي
 يعمل مع بدء Windows ويبقى بجانب الساعة

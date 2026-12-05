@@ -41,7 +41,7 @@ public sealed class WindowsGlobalHotkeyService
     {
         if (!OperatingSystem.IsWindows() || windowHandle == IntPtr.Zero)
         {
-            Debug.WriteLine("Windows window handle is not available.");
+            Trace.WriteLine("Windows window handle is not available.");
             return false;
         }
 
@@ -54,7 +54,7 @@ public sealed class WindowsGlobalHotkeyService
 
         if (windowsModifiers == 0 || virtualKey == 0)
         {
-            Debug.WriteLine("Shortcut conversion failed.");
+            Trace.WriteLine("Shortcut conversion failed.");
             return false;
         }
 
@@ -74,13 +74,13 @@ public sealed class WindowsGlobalHotkeyService
         {
             var errorCode = Marshal.GetLastWin32Error();
 
-            Debug.WriteLine(
+            Trace.WriteLine(
                 $"Global hotkey registration failed. Error: {errorCode}");
 
             return false;
         }
 
-        Debug.WriteLine(
+        Trace.WriteLine(
             $"Global hotkey registered: {modifiers} + {key}");
 
 
@@ -107,7 +107,7 @@ public sealed class WindowsGlobalHotkeyService
 
         UnregisterHotKey(_windowHandle, HotkeyId);
         _isPaused = true;
-        Debug.WriteLine("Global hotkey paused.");
+        Trace.WriteLine("Global hotkey paused.");
     }
 
     public bool Resume()
@@ -118,7 +118,7 @@ public sealed class WindowsGlobalHotkeyService
         _isPaused = false;
 
         var resumed = RegisterHotKey(_windowHandle, HotkeyId, _registeredModifiers, _registeredVirtualKey);
-        Debug.WriteLine($"Global hotkey resumed: {resumed}");
+        Trace.WriteLine($"Global hotkey resumed: {resumed}");
 
         // Another app took the shortcut while we had released it.
         if (!resumed)
@@ -179,7 +179,7 @@ public sealed class WindowsGlobalHotkeyService
     {
         if (!OperatingSystem.IsWindows())
         {
-            Debug.WriteLine(
+            Trace.WriteLine(
                 "Global hotkey is currently supported only on Windows.");
 
             return false;
@@ -188,13 +188,13 @@ public sealed class WindowsGlobalHotkeyService
         var windowsModifiers = ConvertModifiers(modifiers);
         var virtualKey = ConvertKey(key);
 
-        Debug.WriteLine(
+        Trace.WriteLine(
             $"Avalonia shortcut: {modifiers} + {key}");
 
-        Debug.WriteLine(
+        Trace.WriteLine(
             $"Windows modifiers code: {windowsModifiers}");
 
-        Debug.WriteLine(
+        Trace.WriteLine(
             $"Windows virtual-key code: 0x{virtualKey:X2}");
 
         return windowsModifiers != 0 && virtualKey != 0;
@@ -257,14 +257,14 @@ public sealed class WindowsGlobalHotkeyService
         {
             var errorCode = Marshal.GetLastWin32Error();
 
-            Debug.WriteLine(
+            Trace.WriteLine(
                 $"Message hook failed. Error: {errorCode}");
 
             _windowProcedure = null;
             return false;
         }
 
-        Debug.WriteLine("Windows message hook installed.");
+        Trace.WriteLine("Windows message hook installed.");
         return true;
     }
 
@@ -273,7 +273,7 @@ public sealed class WindowsGlobalHotkeyService
         if (message == WmHotkey &&
             wParam.ToInt32() == HotkeyId)
         {
-            Debug.WriteLine("WM_HOTKEY received.");
+            Trace.WriteLine("WM_HOTKEY received.");
 
             HotkeyPressed?.Invoke();
 
@@ -305,7 +305,7 @@ public sealed class WindowsGlobalHotkeyService
                 _windowHandle,
                 HotkeyId);
 
-            Debug.WriteLine(
+            Trace.WriteLine(
                 $"Global hotkey removed: {isRemoved}");
 
             _isRegistered = false;
@@ -324,7 +324,7 @@ public sealed class WindowsGlobalHotkeyService
             _previousWindowProcedure = IntPtr.Zero;
             _windowProcedure = null;
 
-            Debug.WriteLine("Windows message hook removed.");
+            Trace.WriteLine("Windows message hook removed.");
         }
 
         _windowHandle = IntPtr.Zero;

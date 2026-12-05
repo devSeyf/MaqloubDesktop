@@ -91,7 +91,7 @@
 
                 <!-- Header -->
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                    <Border Width="52" Height="52" CornerRadius="14" ClipToBounds="True">
+                    <Border Width="62" Height="62" Margin="-6,-6,-4,-6">
                         <Image Source="/Assets/maqloub-256.png" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
@@ -178,6 +178,29 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
                         </Grid>
+
+                        <!-- Shown only when Windows has 3+ keyboard layouts. -->
+                        <StackPanel x:Name="ThirdLayoutPanel" Spacing="6" IsVisible="False">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <ComboBox x:Name="ThirdLayoutComboBox"
+                                          HorizontalAlignment="Stretch"
+                                          PlaceholderText="{Binding S.ThirdLayoutPlaceholder}"
+                                          SelectionChanged="Layout_SelectionChanged">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="layouts:KeyboardLayoutMap">
+                                            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <Button Grid.Column="1"
+                                        x:Name="ClearThirdLayoutButton"
+                                        Classes="subtle"
+                                        MinHeight="42"
+                                        Content="{Binding S.Remove}"
+                                        Click="ClearThirdLayout_Click"/>
+                            </Grid>
+                            <TextBlock Text="{Binding S.ThirdLayoutHint}" Classes="hint"/>
+                        </StackPanel>
 
                         <Border x:Name="OneLayoutPanel"
                                 IsVisible="False"
@@ -316,6 +339,23 @@
                                     Content="{Binding S.Add}"
                                     Click="AddExcludedApp_Click"/>
                         </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- About -->
+                <Border Classes="card">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="{Binding S.AboutTitle}" Classes="cardTitle"/>
+                            <TextBlock x:Name="AboutVersionText" Classes="hint"/>
+                        </StackPanel>
+                        <TextBlock x:Name="StatsText" Classes="label"/>
+                        <WrapPanel ItemSpacing="8" LineSpacing="8">
+                            <Button x:Name="RateButton" Classes="subtle" Content="{Binding S.RateInStore}" Click="Rate_Click"/>
+                            <Button Classes="subtle" Content="{Binding S.SendFeedback}" Click="Feedback_Click"/>
+                            <Button Classes="subtle" Content="{Binding S.PrivacyPolicy}" Click="Privacy_Click"/>
+                            <Button Classes="subtle" Content="{Binding S.OpenLog}" Click="OpenLog_Click"/>
+                        </WrapPanel>
                     </StackPanel>
                 </Border>
 

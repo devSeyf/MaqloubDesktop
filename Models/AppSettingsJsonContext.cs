@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 
 namespace Maqloub.Models;
 
@@ -8,4 +8,5 @@ namespace Maqloub.Models;
 /// </summary>
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(UsageStats))]
 internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;

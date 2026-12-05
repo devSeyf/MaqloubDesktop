@@ -121,6 +121,14 @@ async Task RenderMainWindow(string language, bool firstRun, string path)
 
     window.Show();
     Save(window, path);
+
+    // A tall copy that shows every card at once (for reviewing the UI, not for the Store).
+    if (!firstRun)
+    {
+        window.Height = 1700;
+        Save(window, path.Replace(".png", "-full.png"));
+    }
+
     window.Close();
 }
 
@@ -313,41 +321,100 @@ static Control StoreImage(string file, double height, int inset = 0, double radi
     };
 }
 
-// The app icon: two keycaps (Latin "A" behind, Arabic "ع" in front) with flip arrows, on the app's purple.
-// "simple" drops the arrows and back key so the icon still reads at 16-32 px (tray, taskbar).
+// The app icon: Maqloub's mascot, a spatula ("it flips things") with a cheeky cartoon face.
+// "simple" is the version for 16-24 px: no face details, just the shape, so it stays readable in the tray.
 void RenderIcon(bool simple, int size, string path)
 {
     const double S = 1024;
-    var canvas = new Avalonia.Controls.Canvas { Width = S, Height = S };
+    var ink = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1B1B2A"));
+    var outline = simple ? 44.0 : 26.0;
 
-    canvas.Children.Add(new Avalonia.Controls.Shapes.Rectangle
+    var steel = new Avalonia.Media.LinearGradientBrush
     {
-        Width = S, Height = S, RadiusX = 230, RadiusY = 230,
-        Fill = new Avalonia.Media.LinearGradientBrush
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+        EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
+        GradientStops = { new(Avalonia.Media.Color.Parse("#EEF3FA"), 0), new(Avalonia.Media.Color.Parse("#B4C3D8"), 1) }
+    };
+    var handle = new Avalonia.Media.LinearGradientBrush
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+        EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+        GradientStops = { new(Avalonia.Media.Color.Parse("#9C95FF"), 0), new(Avalonia.Media.Color.Parse("#5A50E6"), 1) }
+    };
+
+    // Drawn standing up, then tilted like a spatula hanging on the wall.
+    var body = new Avalonia.Controls.Canvas
+    {
+        Width = S, Height = S,
+        RenderTransform = new Avalonia.Media.TransformGroup
         {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-            EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-            GradientStops = { new(Avalonia.Media.Color.Parse("#9089FF"), 0), new(Avalonia.Media.Color.Parse("#5A50E6"), 1) }
-        }
-    });
+            Children =
+            {
+                new Avalonia.Media.ScaleTransform(0.9, 0.9),
+                new Avalonia.Media.RotateTransform(38)
+            }
+        },
+        RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative)
+    };
 
-    var purple = Avalonia.Media.Color.Parse("#5148D6");
-
-    if (simple)
+    void Shape(string data, Avalonia.Media.IBrush? fill, double stroke)
     {
-        AddKey(canvas, 212, 190, 600, Avalonia.Media.Brushes.White, Avalonia.Media.Color.Parse("#C9C5FF"),
-            "ع", new Avalonia.Media.SolidColorBrush(purple), 400, arabic: true);
+        body.Children.Add(new Avalonia.Controls.Shapes.Path
+        {
+            Data = Avalonia.Media.Geometry.Parse(data),
+            Fill = fill,
+            Stroke = stroke > 0 ? ink : null,
+            StrokeThickness = stroke,
+            StrokeLineCap = Avalonia.Media.PenLineCap.Round,
+            StrokeJoin = Avalonia.Media.PenLineJoin.Round
+        });
+    }
+
+    // Handle, metal ring, neck, head.
+    Shape("M 512 40 C 548 40 568 60 568 96 L 568 330 L 456 330 L 456 96 C 456 60 476 40 512 40 Z", handle, outline);
+    if (!simple)
+        Shape("M 486 92 L 486 300", new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(0, 0, 0, 0)), 0);
+    Shape("M 446 326 L 578 326 L 578 372 L 446 372 Z", steel, outline);
+    Shape("M 486 372 L 538 372 L 546 520 L 478 520 Z", steel, outline);
+    Shape("M 384 506 L 640 506 Q 680 506 686 546 L 728 892 Q 736 962 666 962 L 358 962 Q 288 962 296 892 L 338 546 Q 344 506 384 506 Z", steel, outline);
+
+    if (!simple)
+    {
+        // Handle shine.
+        body.Children.Add(new Avalonia.Controls.Shapes.Path
+        {
+            Data = Avalonia.Media.Geometry.Parse("M 486 100 L 486 290"),
+            Stroke = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(110, 255, 255, 255)),
+            StrokeThickness = 18,
+            StrokeLineCap = Avalonia.Media.PenLineCap.Round
+        });
+
+        // Eyes: white, thick outline, pupils glancing to the side.
+        Shape("M 450 612 C 492 612 512 660 512 706 C 512 752 492 790 450 790 C 408 790 388 752 388 706 C 388 660 408 612 450 612 Z", Avalonia.Media.Brushes.White, 20);
+        Shape("M 576 612 C 618 612 638 660 638 706 C 638 752 618 790 576 790 C 534 790 514 752 514 706 C 514 660 534 612 576 612 Z", Avalonia.Media.Brushes.White, 20);
+        Shape("M 476 664 C 500 664 510 690 510 716 C 510 742 500 764 476 764 C 452 764 442 742 442 716 C 442 690 452 664 476 664 Z", ink, 0);
+        Shape("M 602 664 C 626 664 636 690 636 716 C 636 742 626 764 602 764 C 578 764 568 742 568 716 C 568 690 578 664 602 664 Z", ink, 0);
+        Shape("M 484 694 m -11 0 a 11 11 0 1 0 22 0 a 11 11 0 1 0 -22 0", Avalonia.Media.Brushes.White, 0);
+        Shape("M 610 694 m -11 0 a 11 11 0 1 0 22 0 a 11 11 0 1 0 -22 0", Avalonia.Media.Brushes.White, 0);
+
+        // Eyebrows: one down, one cocked up - the cheeky look.
+        Shape("M 398 596 Q 446 572 500 612", null, 24);
+        Shape("M 530 600 Q 584 548 640 572", null, 24);
+
+        // Smirk with a dimple.
+        Shape("M 446 846 Q 530 900 618 830", null, 22);
+        Shape("M 606 818 Q 626 826 628 846", null, 16);
     }
     else
     {
-        AddKey(canvas, 140, 130, 430, new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(70, 255, 255, 255)),
-            Avalonia.Media.Color.FromArgb(40, 30, 20, 120), "A", Avalonia.Media.Brushes.White, 250, arabic: false);
-        AddKey(canvas, 454, 444, 430, Avalonia.Media.Brushes.White, Avalonia.Media.Color.Parse("#C9C5FF"),
-            "ع", new Avalonia.Media.SolidColorBrush(purple), 290, arabic: true);
-
-        AddStroke(canvas, "M 630 200 Q 834 200 834 380 M 774 330 L 834 392 L 894 330");
-        AddStroke(canvas, "M 394 824 Q 190 824 190 644 M 130 694 L 190 632 L 250 694");
+        // Small sizes: the slots of a real spatula read better than a tiny face.
+        Shape("M 440 600 L 430 880", null, 40);
+        Shape("M 512 600 L 512 880", null, 40);
+        Shape("M 584 600 L 594 880", null, 40);
     }
+
+    var canvas = new Avalonia.Controls.Canvas { Width = S, Height = S };
+    canvas.Children.Add(body);
 
     var window = new Window
     {
@@ -360,61 +427,13 @@ void RenderIcon(bool simple, int size, string path)
     Dispatcher.UIThread.RunJobs();
     AvaloniaHeadlessPlatform.ForceRenderTimerTick();
 
-    // Render the canvas directly so the PNG keeps its transparent corners.
+    // Render the canvas directly so the PNG keeps its transparent background.
     using var bitmap = new RenderTargetBitmap(new PixelSize(size, size), new Vector(96.0 * size / S, 96.0 * size / S));
     bitmap.Render(canvas);
     bitmap.Save(path);
     window.Close();
     Console.WriteLine($"  {Path.GetFileName(path)}  ({size}x{size})");
 }
-
-static void AddKey(Avalonia.Controls.Canvas canvas, double x, double y, double side, Avalonia.Media.IBrush face,
-    Avalonia.Media.Color lip, string letter, Avalonia.Media.IBrush letterBrush, double fontSize, bool arabic)
-{
-    var radius = side * 0.22;
-    var depth = side * 0.07;
-
-    // Lip (the key's side), then the face slightly above it.
-    var lipRect = new Avalonia.Controls.Shapes.Rectangle
-    {
-        Width = side, Height = side, RadiusX = radius, RadiusY = radius,
-        Fill = new Avalonia.Media.SolidColorBrush(lip)
-    };
-    Avalonia.Controls.Canvas.SetLeft(lipRect, x);
-    Avalonia.Controls.Canvas.SetTop(lipRect, y + depth);
-    canvas.Children.Add(lipRect);
-
-    var faceBorder = new Border
-    {
-        Width = side, Height = side, CornerRadius = new CornerRadius(radius),
-        Background = face,
-        Child = new TextBlock
-        {
-            Text = letter,
-            FontSize = fontSize,
-            FontWeight = Avalonia.Media.FontWeight.Bold,
-            FontFamily = arabic ? new Avalonia.Media.FontFamily("Segoe UI") : new Avalonia.Media.FontFamily("fonts:Inter#Inter"),
-            Foreground = letterBrush,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            // Arabic glyphs sit high in the line box; nudge them to look centred.
-            Margin = arabic ? new Thickness(0, 0, 0, fontSize * 0.2) : new Thickness(0, 0, 0, fontSize * 0.04)
-        }
-    };
-    Avalonia.Controls.Canvas.SetLeft(faceBorder, x);
-    Avalonia.Controls.Canvas.SetTop(faceBorder, y);
-    canvas.Children.Add(faceBorder);
-}
-
-static void AddStroke(Avalonia.Controls.Canvas canvas, string data) =>
-    canvas.Children.Add(new Avalonia.Controls.Shapes.Path
-    {
-        Data = Avalonia.Media.Geometry.Parse(data),
-        Stroke = Avalonia.Media.Brushes.White,
-        StrokeThickness = 46,
-        StrokeLineCap = Avalonia.Media.PenLineCap.Round,
-        StrokeJoin = Avalonia.Media.PenLineJoin.Round
-    });
 
 void Save(Window window, string path)
 {

@@ -31,6 +31,7 @@ public partial class App : Application
             _mainWindow = new MainWindow();
 
             Loc.Instance.LanguageChanged += UpdateTrayMenu;
+            _mainWindow.PausedChanged += UpdateTrayMenu;
             _ = StartAsync(_mainWindow);
         }
 
@@ -47,7 +48,7 @@ public partial class App : Application
         }
         catch (Exception exception)
         {
-            Debug.WriteLine($"Startup failed: {exception}");
+            Trace.WriteLine($"Startup failed: {exception}");
         }
 
         UpdateTrayMenu();
@@ -59,13 +60,15 @@ public partial class App : Application
     private void UpdateTrayMenu()
     {
         var items = TrayIcon.GetIcons(this)?.FirstOrDefault()?.Menu?.Items.OfType<NativeMenuItem>().ToList();
-        if (items is not { Count: >= 3 })
+        if (items is not { Count: >= 4 })
             return;
 
         var s = Loc.Instance.S;
-        items[0].Header = s.TraySettings;
-        items[1].Header = s.TrayReset;
-        items[2].Header = s.TrayExit;
+        items[0].Header = _mainWindow?.IsPaused == true ? s.TrayResume : s.TrayPause;
+        items[0].IsEnabled = _mainWindow?.CanPause == true;
+        items[1].Header = s.TraySettings;
+        items[2].Header = s.TrayReset;
+        items[3].Header = s.TrayExit;
     }
 
     // Called when Maqloub is launched again while already running.
@@ -78,6 +81,11 @@ public partial class App : Application
     private void OpenWindow_OnClick(object? sender, EventArgs e)
     {
         _mainWindow?.ShowSettingsWindow();
+    }
+
+    private void TogglePause_OnClick(object? sender, EventArgs e)
+    {
+        _mainWindow?.TogglePause();
     }
 
     private void OpenSettings_OnClick(object? sender, EventArgs e)
