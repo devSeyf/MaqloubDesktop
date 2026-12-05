@@ -112,9 +112,10 @@ keyboard layout, wrong language, arabic keyboard, text converter, layout switche
 
 ## Before submitting
 
-1. In Partner Center reserve the name **Maqloub**, then open *Product identity* and build with the exact values:
+1. The name **Maqloub** is reserved (Store ID `9N9MTCRVM8W6`) and its identity values are the script's defaults, so just build:
    ```powershell
-   .\build-msix.ps1 -IdentityName "<Package/Identity/Name>" -Publisher "<Package/Identity/Publisher>" -PublisherDisplayName "<Publisher display name>"
+   .\build-msix.ps1
+   .\build-msix.ps1 -Architecture arm64
    ```
    The Store signs the package itself, so no certificate is needed for submission.
 2. Run the Windows App Certification Kit on the `.msix` (needs an administrator PowerShell):

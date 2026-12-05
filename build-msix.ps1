@@ -10,8 +10,10 @@
      Packages uploaded to the Microsoft Store must NOT be signed; the Store signs them.
 
 .EXAMPLE
-  # Store upload (use the values from Partner Center > Product identity):
-  .\build-msix.ps1 -IdentityName "12345Daif.Maqloub" -Publisher "CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" -PublisherDisplayName "Daif"
+  # Store upload. The defaults are Maqloub's identity from Partner Center > Product identity
+  # (Store ID 9N9MTCRVM8W6), so no parameters are needed:
+  .\build-msix.ps1
+  .\build-msix.ps1 -Architecture arm64
 
 .EXAMPLE
   # Local sideload test with your own test certificate (Publisher must equal the cert subject):
@@ -20,9 +22,10 @@
 [CmdletBinding()]
 param(
     [string]$Version,
-    [string]$IdentityName = "Daif.Maqloub",
-    [string]$Publisher = "CN=Daif",
-    [string]$PublisherDisplayName = "Daif",
+    # Partner Center > Maqloub > Product identity
+    [string]$IdentityName = "daif.Maqloub",
+    [string]$Publisher = "CN=E0306C0B-7694-4D1E-B07C-4C30D2D5BE75",
+    [string]$PublisherDisplayName = "daif",
     [ValidateSet("x64", "arm64")]
     [string]$Architecture = "x64",
     [string]$CertificatePath,
