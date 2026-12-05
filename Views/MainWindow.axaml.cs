@@ -1,104 +1,263 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Interactivity;
-using System.Diagnostics;
-namespace Maqloub.Views;
-
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Maqloub.Models;
 using Maqloub.Services;
+using Maqloub.Services.Layouts;
+using Maqloub.Services.Localization;
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
+
+namespace Maqloub.Views;
 
 public partial class MainWindow : Window
 {
-    private Key? _selectedShortcutKey;
-    private KeyModifiers _selectedShortcutModifiers;
+    private const Key DefaultShortcutKey = Key.Space;
+    private const KeyModifiers DefaultShortcutModifiers = KeyModifiers.Control | KeyModifiers.Shift;
+
     private readonly WindowsGlobalHotkeyService _globalHotkeyService = new();
     private readonly WindowsKeyboardService _keyboardService = new();
-
-    private string _firstLanguage = string.Empty;
-    private string _secondLanguage = string.Empty;
-
-    private readonly KeyboardLayoutConverter _layoutConverter = new();
-
-    // This field is used to control whether the window can be closed.
-    private bool _allowClose;
-
-    // This service is used to manage application settings, such as the selected languages and shortcut.
     private readonly SettingsService _settingsService = new();
-
-    // This field holds the saved settings loaded from the settings service.
-    private AppSettings? _savedSettings;
-
-    // This service is used to manage clipboard operations, such as saving and restoring text.
     private readonly ClipboardService _clipboardService = new();
-
-
-    // This service is used to manage application startup behavior, such as enabling or disabling startup with Windows.
     private readonly StartupService _startupService = new();
+    private readonly ForegroundAppService _foregroundApps = new();
+
+    private static Strings S => Loc.Instance.S;
+
+    // ---- What is shown in the window (may not be saved yet) ----
+    private IReadOnlyList<KeyboardLayoutMap> _installedLayouts = Array.Empty<KeyboardLayoutMap>();
+    private Key? _selectedShortcutKey;
+    private KeyModifiers _selectedShortcutModifiers;
+    private readonly ObservableCollection<string> _excludedApps = new();
+
+    // ---- What is running right now (applied on Save / at startup) ----
+    private AppSettings? _savedSettings;
+    private LayoutConverter? _converter;
+    private bool _isRunning;
+    private string _activeShortcutText = string.Empty;
+    private bool _switchLayoutAfterFlip = true;
+    private HashSet<string> _activeExcludedApps = new(StringComparer.OrdinalIgnoreCase);
+
+    // ---- Conversion state ----
+    private bool _isConverting;
+    private string? _lastConversionInput;
+    private string? _lastConversionOutput;
+    private KeyboardLayoutMap? _lastConversionSource;
+
+    private bool _allowClose;
+    private bool _isRecordingShortcut;
+    private bool _isLoadingSettings;
 
     public MainWindow()
     {
         InitializeComponent();
-        
-        _globalHotkeyService.HotkeyPressed += GlobalHotkeyService_HotkeyPressed;
+        DataContext = Loc.Instance;
 
+        ExcludedList.ItemsSource = _excludedApps;
+        _excludedApps.CollectionChanged += (_, _) => ExcludedEmptyText.IsVisible = _excludedApps.Count == 0;
+
+        _globalHotkeyService.HotkeyPressed += GlobalHotkeyService_HotkeyPressed;
+        _foregroundApps.ForegroundChanged += ForegroundApps_ForegroundChanged;
+        Loc.Instance.LanguageChanged += RefreshLocalizedTexts;
 
         Closing += MainWindow_Closing;
+
+        var version = Assembly.GetExecutingAssembly().GetName().Version;
+        VersionText.Text = S.Version(version is null ? "1.0.0" : $"{version.Major}.{version.Minor}.{version.Build}");
+
+        FillLanguageComboBox();
+        RefreshLocalizedTexts();
     }
 
+    // =====================================================================
+    // Startup
+    // =====================================================================
 
+    /// <summary>
+    /// Loads settings and starts listening for the shortcut while the window is still hidden.
+    /// Returns true when Maqloub can run in the background, false when the window should be shown.
+    /// </summary>
+    public async Task<bool> InitializeAsync()
+    {
+        _foregroundApps.Start();
 
-    private const Key DefaultShortcutKey = Key.Space;
-    private const KeyModifiers DefaultShortcutModifiers = KeyModifiers.Control | KeyModifiers.Shift;
+        try
+        {
+            _savedSettings = await _settingsService.LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Loading settings failed: {exception}");
+        }
 
+        Loc.Instance.SetLanguage(_savedSettings?.UiLanguage);
+        SelectLanguageInComboBox(Loc.Instance.Choice);
 
+        LoadLayouts(_savedSettings);
 
+        if (_savedSettings is null)
+        {
+            Debug.WriteLine("No saved settings found. Showing first-run setup.");
+            ApplyFirstRunDefaults();
+            return false;
+        }
 
+        ShowSettingsInWindow(_savedSettings);
 
+        if (!TryStart(out var error))
+        {
+            ShowStatus(error, isError: true);
+            return false;
+        }
 
-    // This method is called when the global hotkey is pressed. It performs the following steps:
-    // Prevents two conversions from overlapping when the hotkey is pressed quickly.
-    private bool _isConverting;
+        Debug.WriteLine("Maqloub started in background.");
+        return true;
+    }
 
-    private string? _lastConversionInput;
-    private string? _lastConversionOutput;
+    private void LoadLayouts(AppSettings? settings)
+    {
+        _installedLayouts = WindowsKeyboardLayouts.GetInstalled();
+
+        _isLoadingSettings = true;
+        FirstLayoutComboBox.ItemsSource = _installedLayouts;
+        SecondLayoutComboBox.ItemsSource = _installedLayouts;
+
+        var (first, second) = LayoutSelection.Resolve(settings, _installedLayouts);
+        FirstLayoutComboBox.SelectedItem = first;
+        SecondLayoutComboBox.SelectedItem = second;
+        _isLoadingSettings = false;
+
+        OneLayoutPanel.IsVisible = _installedLayouts.Count < 2;
+        UpdateTrySample();
+
+        Debug.WriteLine($"Installed layouts: {string.Join(", ", _installedLayouts.Select(l => $"{l.DisplayName} [{l.Id}]"))}");
+    }
+
+    private void ShowSettingsInWindow(AppSettings settings)
+    {
+        _selectedShortcutKey = Enum.TryParse<Key>(settings.ShortcutKey, out var key) ? key : null;
+        _selectedShortcutModifiers = Enum.TryParse<KeyModifiers>(settings.ShortcutModifiers, out var modifiers)
+            ? modifiers
+            : KeyModifiers.None;
+
+        StartWithWindowsToggle.IsChecked = settings.StartWithWindows;
+        SwitchLayoutToggle.IsChecked = settings.SwitchLayoutAfterFlip;
+
+        _excludedApps.Clear();
+        foreach (var app in settings.ExcludedApps.Distinct(StringComparer.OrdinalIgnoreCase))
+            _excludedApps.Add(app);
+
+        WelcomePanel.IsVisible = false;
+        UpdateShortcutDisplay();
+    }
+
+    private void ApplyFirstRunDefaults()
+    {
+        _selectedShortcutKey = DefaultShortcutKey;
+        _selectedShortcutModifiers = DefaultShortcutModifiers;
+        StartWithWindowsToggle.IsChecked = false;
+        SwitchLayoutToggle.IsChecked = true;
+        _excludedApps.Clear();
+
+        WelcomePanel.IsVisible = true;
+        UpdateShortcutDisplay();
+    }
+
+    /// <summary>
+    /// Starts (or restarts) Maqloub with what is selected in the window:
+    /// registers the shortcut and prepares the converter.
+    /// </summary>
+    private bool TryStart(out string error)
+    {
+        error = string.Empty;
+
+        if (FirstLayoutComboBox.SelectedItem is not KeyboardLayoutMap first ||
+            SecondLayoutComboBox.SelectedItem is not KeyboardLayoutMap second)
+        {
+            error = S.ChooseTwoLayouts;
+            return false;
+        }
+
+        if (first.Id == second.Id)
+        {
+            error = S.LayoutsMustDiffer;
+            return false;
+        }
+
+        if (_selectedShortcutKey is null || _selectedShortcutModifiers == KeyModifiers.None)
+        {
+            error = S.ChooseShortcut;
+            return false;
+        }
+
+        var platformHandle = TryGetPlatformHandle();
+
+        if (platformHandle is null ||
+            !_globalHotkeyService.Register(platformHandle.Handle, _selectedShortcutKey.Value, _selectedShortcutModifiers))
+        {
+            SetRunning(false);
+            error = S.ShortcutUnavailable;
+            return false;
+        }
+
+        _converter = new LayoutConverter(first, second);
+        _activeShortcutText = FormatShortcut(_selectedShortcutModifiers, _selectedShortcutKey.Value);
+        _switchLayoutAfterFlip = SwitchLayoutToggle.IsChecked == true;
+        _activeExcludedApps = new HashSet<string>(_excludedApps, StringComparer.OrdinalIgnoreCase);
+        _lastConversionInput = _lastConversionOutput = null;
+
+        SetRunning(true);
+
+        // If an excluded app is in front right now, release the shortcut immediately.
+        ForegroundApps_ForegroundChanged(_foregroundApps.GetForegroundProcessName());
+
+        return true;
+    }
+
+    // =====================================================================
+    // The shortcut: copy -> convert -> paste
+    // =====================================================================
 
     private async void GlobalHotkeyService_HotkeyPressed()
     {
-        if (_isConverting)
+        if (_isConverting || _converter is null)
+            return;
+
+        if (_activeExcludedApps.Contains(_foregroundApps.GetForegroundProcessName() ?? string.Empty))
+            return;
+
+        if (_foregroundApps.IsForegroundElevatedAboveUs())
         {
-            Debug.WriteLine("Conversion already in progress. Ignored.");
+            ToastWindow.Show(S.AdminToastTitle, S.AdminToastText, isWarning: true, seconds: 5);
             return;
         }
 
         var clipboard = Clipboard;
-
         if (clipboard is null)
-        {
-            Debug.WriteLine("Clipboard is not available.");
             return;
-        }
 
         _isConverting = true;
         var clipboardSaved = false;
 
         try
         {
-            // Wait until the user releases the hotkey modifiers,
-            // otherwise Ctrl+C may become Ctrl+Alt+C, etc.
+            // Wait until the user releases the shortcut keys, otherwise Ctrl+C may become Ctrl+Alt+C.
             if (!await _keyboardService.WaitForModifiersReleasedAsync(TimeSpan.FromSeconds(2)))
-            {
-                Debug.WriteLine("Modifiers still held. Conversion cancelled.");
                 return;
-            }
+
+            var activeLayoutId = WindowsKeyboardLayouts.GetForegroundLayoutId();
 
             await _clipboardService.SaveAsync(clipboard);
             clipboardSaved = true;
 
-            // Clear the clipboard so we can tell whether Ctrl+C actually copied a selection.
+            // Clear first, so we can tell whether Ctrl+C actually copied a selection.
             await clipboard.ClearAsync();
 
             if (!_keyboardService.SendCopyShortcut())
@@ -112,25 +271,39 @@ public partial class MainWindow : Window
                 return;
             }
 
+            string convertedText;
+            KeyboardLayoutMap targetLayout;
+
             // Pressing the shortcut again on our own output restores the exact original text.
             // (Converting back isn't always exact: "لا" can come from the B key or from G then H.)
-            var convertedText = selectedText == _lastConversionOutput && _lastConversionInput is not null
-                ? _lastConversionInput
-                : _layoutConverter.Convert(selectedText, _firstLanguage, _secondLanguage);
+            if (selectedText == _lastConversionOutput && _lastConversionInput is not null && _lastConversionSource is not null)
+            {
+                convertedText = _lastConversionInput;
+                targetLayout = _lastConversionSource;
+            }
+            else
+            {
+                var result = _converter.Convert(selectedText, activeLayoutId);
+                convertedText = result.Text;
+                targetLayout = result.Target;
+            }
 
+            _lastConversionSource = targetLayout == _converter.First ? _converter.Second : _converter.First;
             _lastConversionInput = selectedText;
             _lastConversionOutput = convertedText;
-            Debug.WriteLine($"Original text: {selectedText}");
-            Debug.WriteLine($"Converted text: {convertedText}");
+
+            Debug.WriteLine($"Converted: {selectedText} -> {convertedText} ({targetLayout.DisplayName})");
 
             await clipboard.SetTextAsync(convertedText);
             await Task.Delay(100);
 
-            var pasteSent = _keyboardService.SendPasteShortcut();
-            Debug.WriteLine($"Paste shortcut sent: {pasteSent}");
+            _keyboardService.SendPasteShortcut();
 
             // Give the target app time to read the clipboard before restoring it.
             await Task.Delay(300);
+
+            if (_switchLayoutAfterFlip)
+                WindowsKeyboardLayouts.SwitchForegroundWindow(targetLayout);
         }
         catch (Exception exception)
         {
@@ -143,7 +316,6 @@ public partial class MainWindow : Window
                 try
                 {
                     await _clipboardService.RestoreAsync(clipboard);
-                    Debug.WriteLine("Clipboard restored.");
                 }
                 catch (Exception exception)
                 {
@@ -164,7 +336,6 @@ public partial class MainWindow : Window
             await Task.Delay(40);
 
             var text = await clipboard.TryGetTextAsync();
-
             if (!string.IsNullOrEmpty(text))
                 return text;
         }
@@ -172,116 +343,58 @@ public partial class MainWindow : Window
         return null;
     }
 
-
-
-    public void ShowSettingsWindow()
+    // Excluded apps get the key combination themselves: release the shortcut while they are in front.
+    private void ForegroundApps_ForegroundChanged(string? processName)
     {
-        Opacity = 1;
-        ShowInTaskbar = true;
-        WindowState = WindowState.Normal;
+        if (!_isRunning || _isRecordingShortcut)
+            return;
 
-        Show();
-        Activate();
-
-        Debug.WriteLine("Settings window shown.");
+        if (processName is not null && _activeExcludedApps.Contains(processName))
+        {
+            _globalHotkeyService.Pause();
+        }
+        else if (!_globalHotkeyService.Resume())
+        {
+            SetRunning(false);
+            ToastWindow.Show(S.ShortcutLostToastTitle, S.ShortcutLostToastText, isWarning: true, seconds: 6);
+        }
     }
 
+    // =====================================================================
+    // Save
+    // =====================================================================
 
-    private async void StartButton_Click(
-       object? sender,
-       RoutedEventArgs e)
+    private async void SaveButton_Click(object? sender, RoutedEventArgs e)
     {
         StatusTextBlock.IsVisible = false;
 
-        var firstLanguage =
-            (FirstLanguageComboBox.SelectedItem as ComboBoxItem)
-            ?.Content?.ToString();
-
-        var secondLanguage =
-            (SecondLanguageComboBox.SelectedItem as ComboBoxItem)
-            ?.Content?.ToString();
-
-        if (string.IsNullOrWhiteSpace(firstLanguage) ||
-            string.IsNullOrWhiteSpace(secondLanguage))
+        if (!TryStart(out var error))
         {
-            ShowStatus(
-                "Please select both layouts.",
-                Brushes.OrangeRed);
-
-            Debug.WriteLine("Please select both layouts.");
+            ShowStatus(error, isError: true);
             return;
         }
 
-        if (firstLanguage == secondLanguage)
-        {
-            ShowStatus(
-                "The two layouts must be different.",
-                Brushes.OrangeRed);
-
-            Debug.WriteLine("The two layouts must be different.");
-            return;
-        }
-
-        if (_selectedShortcutKey is null ||
-            _selectedShortcutModifiers == KeyModifiers.None)
-        {
-            ShowStatus(
-                "Please choose a valid shortcut.",
-                Brushes.OrangeRed);
-
-            Debug.WriteLine("Please choose a valid shortcut.");
-            return;
-        }
-
-        _firstLanguage = firstLanguage;
-        _secondLanguage = secondLanguage;
-
-        Debug.WriteLine(
-            $"Saved layouts: {_firstLanguage} <-> {_secondLanguage}");
-
-        Debug.WriteLine(
-            $"Shortcut ready: {_selectedShortcutModifiers} + {_selectedShortcutKey}");
-
-        var isRegistered = RegisterCurrentShortcut();
-
-        Debug.WriteLine(
-            $"Global hotkey registered successfully: {isRegistered}");
-
-        if (!isRegistered)
-        {
-            ShowStatus(
-                "This shortcut is unavailable. Choose another one.",
-                Brushes.OrangeRed);
-
-            Debug.WriteLine(
-                "Settings were not saved because hotkey registration failed.");
-
-            return;
-        }
-
-        var startWithWindows =
-            StartWithWindowsCheckBox.IsChecked == true;
-
+        var startWithWindows = StartWithWindowsToggle.IsChecked == true;
         var startupResult = await _startupService.SetEnabledAsync(startWithWindows);
 
         var startupWarning = startupResult switch
         {
-            StartupResult.BlockedByUser =>
-                " Note: startup is turned off in Task Manager > Startup apps. Turn it on there.",
-            StartupResult.BlockedByPolicy =>
-                " Note: your organization doesn't allow Maqloub to start with Windows.",
-            StartupResult.Failed when startWithWindows =>
-                " Note: couldn't set Maqloub to start with Windows.",
-            _ => string.Empty
+            StartupResult.BlockedByUser => S.StartupBlockedByUser,
+            StartupResult.BlockedByPolicy => S.StartupBlockedByPolicy,
+            StartupResult.Failed when startWithWindows => S.StartupFailed,
+            _ => null
         };
 
         var settings = new AppSettings
         {
-            FirstLanguage = _firstLanguage,
-            SecondLanguage = _secondLanguage,
-            ShortcutKey = _selectedShortcutKey.Value.ToString(),
+            FirstLayoutId = ((KeyboardLayoutMap)FirstLayoutComboBox.SelectedItem!).Id,
+            SecondLayoutId = ((KeyboardLayoutMap)SecondLayoutComboBox.SelectedItem!).Id,
+            ShortcutKey = _selectedShortcutKey!.Value.ToString(),
             ShortcutModifiers = _selectedShortcutModifiers.ToString(),
-            StartWithWindows = startWithWindows
+            StartWithWindows = startWithWindows,
+            SwitchLayoutAfterFlip = SwitchLayoutToggle.IsChecked == true,
+            ExcludedApps = _excludedApps.ToList(),
+            UiLanguage = Loc.Instance.Choice
         };
 
         try
@@ -291,54 +404,151 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             Debug.WriteLine($"Saving settings failed: {exception}");
-            ShowStatus(
-                "Shortcut is active, but settings could not be saved.",
-                Brushes.OrangeRed);
+            ShowStatus(S.SaveFailed, isError: true);
             return;
         }
-
-        Debug.WriteLine("Settings saved successfully.");
 
         _savedSettings = settings;
         WelcomePanel.IsVisible = false;
 
-        ShowStatus(
-            "Saved! Maqloub is now running in the system tray (next to the clock). " +
-            "Click its icon any time to change settings." + startupWarning,
-            startupWarning.Length == 0 ? Brushes.LightGreen : Brushes.Orange);
+        if (startupWarning is not null)
+        {
+            // Keep the window open so the user can read why startup didn't work.
+            ShowStatus(startupWarning, isError: true);
+            return;
+        }
 
-        Debug.WriteLine(
-            "Maqloub is now running in the background.");
-
-        // Give the user time to read where the app went.
-        await Task.Delay(2500);
-
+        ShowStatus(S.Saved, isError: false);
         Hide();
+        ToastWindow.Show(S.RunningToastTitle, S.RunningToastText(_activeShortcutText), seconds: 6);
     }
-    // This event handler is triggered when the user presses a key in the ShortcutTextBox.
+
+    // =====================================================================
+    // Layouts
+    // =====================================================================
+
+    private void Layout_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_isLoadingSettings)
+            UpdateTrySample();
+    }
+
+    private void SwapButton_Click(object? sender, RoutedEventArgs e)
+    {
+        _isLoadingSettings = true;
+        (FirstLayoutComboBox.SelectedItem, SecondLayoutComboBox.SelectedItem) =
+            (SecondLayoutComboBox.SelectedItem, FirstLayoutComboBox.SelectedItem);
+        _isLoadingSettings = false;
+        UpdateTrySample();
+    }
+
+    private void OpenLanguageSettings_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:regionlanguage") { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Opening language settings failed: {exception}");
+        }
+    }
+
+    private void RefreshLayouts_Click(object? sender, RoutedEventArgs e)
+    {
+        RefreshLayoutsKeepingSelection();
+    }
+
+    private void RefreshLayoutsKeepingSelection()
+    {
+        var current = new AppSettings
+        {
+            FirstLayoutId = (FirstLayoutComboBox.SelectedItem as KeyboardLayoutMap)?.Id ?? string.Empty,
+            SecondLayoutId = (SecondLayoutComboBox.SelectedItem as KeyboardLayoutMap)?.Id ?? string.Empty,
+        };
+
+        LoadLayouts(current);
+    }
+
+    // Fills the "Try it" box with a phrase typed on the wrong layout, e.g. "lvpfh" for "مرحبا".
+    private void UpdateTrySample()
+    {
+        if (FirstLayoutComboBox.SelectedItem is not KeyboardLayoutMap first ||
+            SecondLayoutComboBox.SelectedItem is not KeyboardLayoutMap second ||
+            first.Id == second.Id)
+        {
+            TryTextBox.Text = string.Empty;
+            return;
+        }
+
+        var converter = new LayoutConverter(first, second);
+        var phrase = SamplePhrase(first) ?? SamplePhrase(second) ?? "hello world";
+        TryTextBox.Text = converter.Convert(phrase).Text;
+    }
+
+    private static string? SamplePhrase(KeyboardLayoutMap layout) => LayoutSelection.PrimaryLanguage(layout.Id) switch
+    {
+        0x01 => "مرحبا بك",
+        0x09 => "hello world",
+        0x19 => "привет мир",
+        0x1F => "merhaba dünya",
+        0x0C => "bonjour",
+        0x07 => "hallo welt",
+        0x0D => "שלום עולם",
+        0x29 => "سلام دنیا",
+        0x22 => "привіт світ",
+        0x15 => "cześć",
+        0x0A => "hola mundo",
+        _ => null
+    };
+
+    // =====================================================================
+    // Shortcut recording
+    // =====================================================================
+
+    private void ShortcutTextBox_GotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        // Release the global shortcut so pressing it here records it instead of flipping text.
+        _isRecordingShortcut = true;
+        _globalHotkeyService.Pause();
+        ShortcutTextBox.Text = S.ShortcutRecording;
+    }
+
+    private void ShortcutTextBox_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        _isRecordingShortcut = false;
+
+        if (_isRunning)
+            ForegroundApps_ForegroundChanged(_foregroundApps.GetForegroundProcessName());
+
+        UpdateShortcutDisplay();
+    }
+
     private void ShortcutTextBox_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is Key.LeftCtrl or Key.RightCtrl
-            or Key.LeftAlt or Key.RightAlt
-            or Key.LeftShift or Key.RightShift
-            or Key.LWin or Key.RWin)
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
+            or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
         {
             return;
         }
 
         e.Handled = true;
 
+        if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None)
+        {
+            SaveButton.Focus(); // let Tab leave the box
+            return;
+        }
+
         if (e.KeyModifiers == KeyModifiers.None)
         {
-            ShowStatus("A shortcut must include Ctrl, Alt, Shift or Win.", Brushes.OrangeRed);
+            ShowStatus(S.ShortcutNeedsModifier, isError: true);
             return;
         }
 
         if (!WindowsGlobalHotkeyService.IsSupportedKey(e.Key))
         {
-            ShowStatus(
-                "Use a letter, number, Space, F1-F24 or a navigation key.",
-                Brushes.OrangeRed);
+            ShowStatus(S.ShortcutKeyUnsupported, isError: true);
             return;
         }
 
@@ -347,24 +557,20 @@ public partial class MainWindow : Window
         _selectedShortcutModifiers = e.KeyModifiers;
 
         UpdateShortcutDisplay();
-
-        Debug.WriteLine($"Selected shortcut: {ShortcutTextBox.Text}");
     }
 
-    // Shows the chosen shortcut in the text box and in the "How it works" steps.
     private void UpdateShortcutDisplay()
     {
-        var shortcut = _selectedShortcutKey is null || _selectedShortcutModifiers == KeyModifiers.None
+        ShortcutTextBox.Text = _selectedShortcutKey is null || _selectedShortcutModifiers == KeyModifiers.None
             ? string.Empty
             : FormatShortcut(_selectedShortcutModifiers, _selectedShortcutKey.Value);
 
-        ShortcutTextBox.Text = shortcut;
-        HowToShortcutRun.Text = shortcut.Length > 0 ? shortcut : "your shortcut";
+        RefreshTryHint();
     }
 
     private static string FormatShortcut(KeyModifiers modifiers, Key key)
     {
-        var parts = new System.Collections.Generic.List<string>();
+        var parts = new List<string>();
 
         if (modifiers.HasFlag(KeyModifiers.Control)) parts.Add("Ctrl");
         if (modifiers.HasFlag(KeyModifiers.Alt)) parts.Add("Alt");
@@ -383,21 +589,134 @@ public partial class MainWindow : Window
         return string.Join(" + ", parts);
     }
 
-    // Pre-fills sensible defaults and shows the welcome steps when there are no saved settings.
-    private void ApplyFirstRunDefaults()
+    // =====================================================================
+    // Excluded apps
+    // =====================================================================
+
+    private sealed record RunningApp(string ProcessName, string Title)
     {
-        SelectComboBoxItem(FirstLanguageComboBox, "Arabic");
-        SelectComboBoxItem(SecondLanguageComboBox, "English");
-
-        _selectedShortcutKey = DefaultShortcutKey;
-        _selectedShortcutModifiers = DefaultShortcutModifiers;
-        UpdateShortcutDisplay();
-
-        WelcomePanel.IsVisible = true;
+        public override string ToString() => $"{ProcessName}  ·  {Title}";
     }
 
+    private void RunningAppsComboBox_DropDownOpened(object? sender, EventArgs e)
+    {
+        RunningAppsComboBox.ItemsSource = ForegroundAppService.GetRunningApps()
+            .Where(a => !_excludedApps.Contains(a.ProcessName, StringComparer.OrdinalIgnoreCase))
+            .Select(a => new RunningApp(a.ProcessName, a.Title.Length > 40 ? a.Title[..40] + "…" : a.Title))
+            .ToList();
+    }
 
-    // This event handler is triggered when the user attempts to close the window.
+    private void AddExcludedApp_Click(object? sender, RoutedEventArgs e)
+    {
+        if (RunningAppsComboBox.SelectedItem is not RunningApp app)
+            return;
+
+        if (!_excludedApps.Contains(app.ProcessName, StringComparer.OrdinalIgnoreCase))
+            _excludedApps.Add(app.ProcessName);
+
+        RunningAppsComboBox.SelectedItem = null;
+    }
+
+    private void RemoveExcludedApp_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string processName })
+            _excludedApps.Remove(processName);
+    }
+
+    // =====================================================================
+    // Language
+    // =====================================================================
+
+    private sealed record LanguageOption(string Code, Func<string> Name)
+    {
+        public override string ToString() => Name();
+    }
+
+    private void FillLanguageComboBox()
+    {
+        LanguageComboBox.ItemsSource = new[]
+        {
+            new LanguageOption("system", () => S.LanguageSystem),
+            new LanguageOption("en", () => "English"),
+            new LanguageOption("ar", () => "العربية"),
+        };
+        SelectLanguageInComboBox(Loc.Instance.Choice);
+    }
+
+    private void SelectLanguageInComboBox(string code)
+    {
+        _isLoadingSettings = true;
+        LanguageComboBox.SelectedItem = (LanguageComboBox.ItemsSource as LanguageOption[])?
+            .FirstOrDefault(o => o.Code == code);
+        _isLoadingSettings = false;
+    }
+
+    private void LanguageComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoadingSettings || LanguageComboBox.SelectedItem is not LanguageOption option)
+            return;
+
+        Loc.Instance.SetLanguage(option.Code);
+    }
+
+    private void RefreshLocalizedTexts()
+    {
+        // "System default" is translated, so rebuild the language list.
+        var choice = Loc.Instance.Choice;
+        FillLanguageComboBox();
+        SelectLanguageInComboBox(choice);
+
+        var version = Assembly.GetExecutingAssembly().GetName().Version;
+        VersionText.Text = S.Version(version is null ? "1.0.0" : $"{version.Major}.{version.Minor}.{version.Build}");
+
+        SetRunning(_isRunning);
+        RefreshTryHint();
+
+        if (_isRecordingShortcut)
+            ShortcutTextBox.Text = S.ShortcutRecording;
+
+        StatusTextBlock.IsVisible = false;
+    }
+
+    private void RefreshTryHint()
+    {
+        TryHintText.Text = _isRunning && _activeShortcutText.Length > 0
+            ? S.TryHint(_activeShortcutText)
+            : S.TryHintNotRunning;
+    }
+
+    // =====================================================================
+    // Window state
+    // =====================================================================
+
+    private void SetRunning(bool running)
+    {
+        _isRunning = running;
+
+        StatusText.Text = running ? S.StatusRunning : S.StatusNotRunning;
+        StatusDot.Fill = new SolidColorBrush(Color.Parse(running ? "#4ADE80" : "#8A8A99"));
+        StatusPill.Background = new SolidColorBrush(Color.Parse(running ? "#173524" : "#2A2A33"));
+
+        RefreshTryHint();
+    }
+
+    private void ShowStatus(string message, bool isError)
+    {
+        StatusTextBlock.Text = message;
+        StatusTextBlock.Foreground = new SolidColorBrush(Color.Parse(isError ? "#FF8A7A" : "#7EE2A0"));
+        StatusTextBlock.IsVisible = true;
+    }
+
+    public void ShowSettingsWindow()
+    {
+        // Keyboards may have been added or removed in Windows since last time.
+        RefreshLayoutsKeepingSelection();
+
+        WindowState = WindowState.Normal;
+        Show();
+        Activate();
+    }
+
     private void MainWindow_Closing(object? sender, WindowClosingEventArgs e)
     {
         if (_allowClose)
@@ -405,204 +724,14 @@ public partial class MainWindow : Window
 
         e.Cancel = true;
         Hide();
-
-        Debug.WriteLine(
-            "Maqloub window hidden. Application still running.");
     }
 
     public void PrepareForShutdown()
     {
         _allowClose = true;
         _globalHotkeyService.Unregister();
-
-        Debug.WriteLine("Maqloub is ready to shut down.");
+        _foregroundApps.Dispose();
     }
-
-
-
-
-    /// <summary>
-    /// Loads saved settings and registers the hotkey while the window is still hidden
-    /// (the native window handle already exists before the window is shown).
-    /// Returns true when Maqloub is ready to run in the background,
-    /// false when the settings window should be shown.
-    /// </summary>
-    public async Task<bool> InitializeAsync()
-    {
-        try
-        {
-            _savedSettings = await _settingsService.LoadAsync();
-
-            if (_savedSettings is null)
-            {
-                Debug.WriteLine("No saved settings found. Showing first-run setup.");
-                ApplyFirstRunDefaults();
-                return false;
-            }
-
-            Debug.WriteLine($"Loaded: {_savedSettings.FirstLanguage} -> {_savedSettings.SecondLanguage}");
-            ApplySavedSettings();
-
-            if (!HasValidSettings())
-            {
-                Debug.WriteLine("Settings are incomplete.");
-                return false;
-            }
-
-            if (!RegisterSavedHotkey())
-            {
-                ShowStatus(
-                    "Your shortcut couldn't be registered. Another app may be using it. Choose another one.",
-                    Brushes.OrangeRed);
-                return false;
-            }
-
-            Debug.WriteLine("Maqloub started in background.");
-            return true;
-        }
-        catch (Exception exception)
-        {
-            Debug.WriteLine($"Loading settings failed: {exception}");
-            return false;
-        }
-    }
-
-
-
-
-    // This method applies the saved settings to the application, including the selected languages and shortcut key/modifiers.
-    private void ApplySavedSettings()
-    {
-        if (_savedSettings is null)
-            return;
-
-        _firstLanguage = _savedSettings.FirstLanguage;
-        _secondLanguage = _savedSettings.SecondLanguage;
-
-
-        SelectComboBoxItem(FirstLanguageComboBox, _firstLanguage);
-        SelectComboBoxItem(SecondLanguageComboBox, _secondLanguage);
-
-        if (Enum.TryParse<Key>(
-                _savedSettings.ShortcutKey,
-                out var key))
-        {
-            _selectedShortcutKey = key;
-        }
-
-        if (Enum.TryParse<KeyModifiers>(
-                _savedSettings.ShortcutModifiers,
-                out var modifiers))
-        {
-            _selectedShortcutModifiers = modifiers;
-        }
-
-        UpdateShortcutDisplay();
-
-        StartWithWindowsCheckBox.IsChecked =
-    _savedSettings.StartWithWindows;
-
-        Debug.WriteLine("Saved settings applied.");
-
-
-
-    }
-
-
-
-
-    //  this method registers the saved hotkey with the global hotkey service, allowing the application to respond to the specified key combination.
-    private bool RegisterSavedHotkey()
-    {
-        if (_selectedShortcutKey is null ||
-            _selectedShortcutModifiers == KeyModifiers.None)
-        {
-            Debug.WriteLine("No saved shortcut available.");
-            return false;
-        }
-
-        var registered = RegisterCurrentShortcut();
-
-        Debug.WriteLine($"Saved hotkey registered: {registered}");
-        return registered;
-    }
-
-
-    // This method checks if the saved settings are valid,
-    // ensuring that all required fields (first language, second language, shortcut key, and shortcut modifiers) are not null or empty.
-    private bool HasValidSettings()
-    {
-        return _savedSettings is not null &&
-          !string.IsNullOrWhiteSpace(
-              _savedSettings.FirstLanguage) &&
-          !string.IsNullOrWhiteSpace(
-              _savedSettings.SecondLanguage) &&
-          !string.IsNullOrWhiteSpace(
-              _savedSettings.ShortcutKey) &&
-          !string.IsNullOrWhiteSpace(
-              _savedSettings.ShortcutModifiers);
-    }
-
-
-
-    
-    private bool RegisterCurrentShortcut()
-    {
-        var platformHandle = TryGetPlatformHandle();
-
-        if (platformHandle is null ||
-            platformHandle.Handle == IntPtr.Zero)
-        {
-            Debug.WriteLine("Window handle unavailable.");
-            return false;
-        }
-
-        _globalHotkeyService.Unregister();
-
-        return _globalHotkeyService.Register(
-            platformHandle.Handle,
-            _selectedShortcutKey!.Value,
-            _selectedShortcutModifiers);
-    }
-
-
-
-    private static void SelectComboBoxItem(ComboBox comboBox, string savedValue)
-    {
-        foreach (var item in comboBox.Items)
-        {
-            if (item is ComboBoxItem comboBoxItem &&
-                string.Equals(
-                    comboBoxItem.Content?.ToString(),
-                    savedValue,
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                comboBox.SelectedItem = comboBoxItem;
-                return;
-            }
-        }
-    }
-
-
-
-
-
-
-    private void ShowStatus(string message, IBrush color)
-    {
-        StatusTextBlock.Text = message;
-        StatusTextBlock.Foreground = color;
-        StatusTextBlock.IsVisible = true;
-
-    }
-
-
-
-
-
-
-
-
 
     public void ResetSettings()
     {
@@ -611,19 +740,16 @@ public partial class MainWindow : Window
         _settingsService.Delete();
 
         _savedSettings = null;
-
-        _firstLanguage = string.Empty;
-        _secondLanguage = string.Empty;
-
-        StartWithWindowsCheckBox.IsChecked = false;
+        _converter = null;
+        SetRunning(false);
         StatusTextBlock.IsVisible = false;
 
+        Loc.Instance.SetLanguage("system");
+        SelectLanguageInComboBox("system");
+
+        LoadLayouts(null);
         ApplyFirstRunDefaults();
 
-        Show();
-        Activate();
-
-        Debug.WriteLine("Settings reset successfully.");
+        ShowSettingsWindow();
     }
-
 }

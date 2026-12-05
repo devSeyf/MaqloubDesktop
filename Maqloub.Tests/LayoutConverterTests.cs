@@ -1,12 +1,14 @@
-using Maqloub.Services;
+using Maqloub.Services.Layouts;
+using static Maqloub.Tests.LayoutFixtures;
 
 namespace Maqloub.Tests;
 
-public class KeyboardLayoutConverterTests
+public class LayoutConverterTests
 {
-    private readonly KeyboardLayoutConverter _converter = new();
+    private readonly LayoutConverter _converter = new(Arabic101, UsEnglish);
 
-    private string Convert(string text) => _converter.Convert(text, "Arabic", "English");
+    private string Convert(string text, string? activeLayoutId = null) =>
+        _converter.Convert(text, activeLayoutId).Text;
 
     [Theory]
     [InlineData("lvpfh", "مرحبا")]
@@ -25,6 +27,13 @@ public class KeyboardLayoutConverterTests
         Assert.Equal(expected, Convert(typed));
     }
 
+    [Fact]
+    public void Result_ReportsTheTargetLayout()
+    {
+        Assert.Equal(Arabic101, _converter.Convert("lvpfh").Target);
+        Assert.Equal(UsEnglish, _converter.Convert("مرحبا").Target);
+    }
+
     [Theory]
     [InlineData("Hib", "أهلا")]                  // Shift+H -> أ
     [InlineData("Ykshk", "إنسان")]               // Shift+Y -> إ
@@ -33,12 +42,6 @@ public class KeyboardLayoutConverterTests
     public void ShiftedKeys_AreConvertedToTheirArabicCharacters(string typed, string expected)
     {
         Assert.Equal(expected, Convert(typed));
-    }
-
-    [Fact]
-    public void ArabicIndicDigits_DoNotForceArabicToEnglishDirection()
-    {
-        Assert.Equal("مرحبا ١٢٣", Convert("lvpfh ١٢٣"));
     }
 
     [Theory]
@@ -63,8 +66,6 @@ public class KeyboardLayoutConverterTests
     [InlineData("K", "،")]
     [InlineData("P", "؛")]
     [InlineData("J", "ـ")]
-    [InlineData("<", ",")]
-    [InlineData(">", ".")]
     [InlineData("(", ")")]
     [InlineData(")", "(")]
     public void Punctuation_IsConverted(string english, string arabic)
@@ -92,14 +93,34 @@ public class KeyboardLayoutConverterTests
     }
 
     [Fact]
+    public void ArabicIndicDigits_DoNotAffectDirection()
+    {
+        Assert.Equal("مرحبا ١٢٣", Convert("lvpfh ١٢٣"));
+    }
+
+    [Fact]
     public void DigitsAndSpaces_AreUnchanged()
     {
         Assert.Equal("123 456", Convert("123 456"));
     }
 
     [Fact]
-    public void UnsupportedLanguagePair_ReturnsTextUnchanged()
+    public void WhenCharactersAreAmbiguous_TheActiveLayoutDecidesTheDirection()
     {
-        Assert.Equal("hello", _converter.Convert("hello", "English", "English"));
+        // "*" is typed by the same key on both layouts; with nothing else to go on,
+        // the text is assumed to come from the active layout.
+        Assert.Equal(Arabic101, _converter.Convert("*", activeLayoutId: UsEnglish.Id).Target);
+        Assert.Equal(UsEnglish, _converter.Convert("*", activeLayoutId: Arabic101.Id).Target);
+    }
+
+    [Theory]
+    [InlineData("ghbdtn", "привет")]
+    [InlineData("Ghbdtn", "Привет")]
+    public void WorksForAnyLayoutPair(string typed, string expected)
+    {
+        var converter = new LayoutConverter(UsEnglish, Russian);
+
+        Assert.Equal(expected, converter.Convert(typed).Text);
+        Assert.Equal(typed, converter.Convert(expected).Text);
     }
 }

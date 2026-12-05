@@ -61,6 +61,9 @@ public sealed class WindowsGlobalHotkeyService
         if (!InstallMessageHook(windowHandle))
             return false;
 
+        // Set now so Unregister() can remove the message hook even if registration fails.
+        _windowHandle = windowHandle;
+
         var isRegistered = RegisterHotKey(
             windowHandle,
             HotkeyId,
@@ -81,10 +84,42 @@ public sealed class WindowsGlobalHotkeyService
             $"Global hotkey registered: {modifiers} + {key}");
 
 
-        _windowHandle = windowHandle;
         _isRegistered = true;
+        _isPaused = false;
+        _registeredModifiers = windowsModifiers;
+        _registeredVirtualKey = virtualKey;
 
         return true;
+    }
+
+    private bool _isPaused;
+    private uint _registeredModifiers;
+    private uint _registeredVirtualKey;
+
+    /// <summary>
+    /// Temporarily releases the shortcut (e.g. while an excluded app is in front, so that app
+    /// receives the key combination itself). Resume() takes it back.
+    /// </summary>
+    public void Pause()
+    {
+        if (!_isRegistered || _isPaused)
+            return;
+
+        UnregisterHotKey(_windowHandle, HotkeyId);
+        _isPaused = true;
+        Debug.WriteLine("Global hotkey paused.");
+    }
+
+    public bool Resume()
+    {
+        if (!_isRegistered || !_isPaused)
+            return _isRegistered;
+
+        _isPaused = false;
+
+        var resumed = RegisterHotKey(_windowHandle, HotkeyId, _registeredModifiers, _registeredVirtualKey);
+        Debug.WriteLine($"Global hotkey resumed: {resumed}");
+        return resumed;
     }
     private static uint ConvertModifiers(KeyModifiers modifiers)
     {
@@ -270,6 +305,8 @@ public sealed class WindowsGlobalHotkeyService
 
             _isRegistered = false;
         }
+
+        _isPaused = false;
 
         if (_previousWindowProcedure != IntPtr.Zero &&
             _windowHandle != IntPtr.Zero)

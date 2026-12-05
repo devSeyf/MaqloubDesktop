@@ -1,0 +1,98 @@
+namespace Maqloub.Services.Localization;
+
+/// <summary>
+/// Every text shown in the app, in English and Arabic side by side.
+/// </summary>
+public sealed class Strings
+{
+    private readonly bool _arabic;
+
+    public Strings(bool arabic) => _arabic = arabic;
+
+    public bool IsArabic => _arabic;
+
+    private string T(string english, string arabic) => _arabic ? arabic : english;
+
+    // Header
+    public string AppName => T("Maqloub", "مقلوب");
+    public string AppSubtitle => T("Fix text typed on the wrong keyboard layout", "صحّح النص المكتوب على لغة الكيبورد الغلط");
+    public string StatusRunning => T("Running", "يعمل");
+    public string StatusNotRunning => T("Not running", "متوقف");
+
+    // Welcome
+    public string WelcomeTitle => T("Welcome to Maqloub", "أهلاً بك في مقلوب");
+    public string WelcomeText => T("We picked settings for you. Check them and press Save to start.",
+                                   "اخترنا لك إعدادات جاهزة. راجعها واضغط حفظ لتبدأ.");
+
+    // Layouts
+    public string LayoutsTitle => T("Keyboard layouts", "لغات الكيبورد");
+    public string LayoutsHint => T("Maqloub flips text between these two layouts.", "مقلوب يقلب النص بين هاتين اللغتين.");
+    public string Swap => T("Swap", "تبديل");
+    public string OneLayoutWarning => T("Windows has only one keyboard layout. Add a second one to use Maqloub.",
+                                        "يوجد في Windows لغة كيبورد واحدة فقط. أضف لغة ثانية لتستخدم مقلوب.");
+    public string OpenLanguageSettings => T("Open language settings", "افتح إعدادات اللغة");
+    public string Refresh => T("Refresh", "تحديث");
+
+    // Shortcut
+    public string ShortcutTitle => T("Shortcut", "الاختصار");
+    public string ShortcutHint => T("Click the box, then press the keys you want.", "اضغط على المربع، ثم اضغط الأزرار التي تريدها.");
+    public string ShortcutRecording => T("Press your shortcut…", "اضغط الاختصار…");
+
+    // Try it
+    public string TryTitle => T("Try it", "جرّبه");
+    public string TryHint(string shortcut) => T($"Select the text below and press {shortcut}.", $"حدد النص بالأسفل واضغط {shortcut}.");
+    public string TryHintNotRunning => T("Press Save first, then select the text below and press your shortcut.",
+                                         "اضغط حفظ أولاً، ثم حدد النص بالأسفل واضغط الاختصار.");
+
+    // Options
+    public string OptionsTitle => T("Options", "خيارات");
+    public string StartWithWindows => T("Start with Windows", "التشغيل مع Windows");
+    public string SwitchLayout => T("Switch keyboard layout after flipping", "تبديل لغة الكيبورد بعد القلب");
+    public string SwitchLayoutHint => T("So you can keep typing in the right language.", "لتكمل الكتابة باللغة الصحيحة مباشرة.");
+    public string AppLanguage => T("App language", "لغة البرنامج");
+    public string LanguageSystem => T("System default", "حسب النظام");
+
+    // Excluded apps
+    public string ExcludedTitle => T("Excluded apps", "برامج مستثناة");
+    public string ExcludedHint => T("The shortcut turns off while these apps are in front, so they get the keys instead. Useful for games.",
+                                    "يتوقف الاختصار عندما تكون هذه البرامج في المقدمة، فتصلها الأزرار بدلاً منه. مفيد للألعاب.");
+    public string ExcludedEmpty => T("No excluded apps.", "لا توجد برامج مستثناة.");
+    public string ExcludedPick => T("Choose an open app", "اختر برنامجاً مفتوحاً");
+    public string Add => T("Add", "إضافة");
+    public string Remove => T("Remove", "إزالة");
+
+    // Footer
+    public string Save => T("Save", "حفظ");
+    public string Version(string version) => T($"Version {version}", $"الإصدار {version}");
+
+    // Validation and errors
+    public string ChooseTwoLayouts => T("Choose two keyboard layouts.", "اختر لغتين للكيبورد.");
+    public string LayoutsMustDiffer => T("Choose two different layouts.", "اختر لغتين مختلفتين.");
+    public string ChooseShortcut => T("Choose a shortcut.", "اختر اختصاراً.");
+    public string ShortcutNeedsModifier => T("A shortcut must include Ctrl, Alt, Shift or Win.", "يجب أن يحتوي الاختصار على Ctrl أو Alt أو Shift أو Win.");
+    public string ShortcutKeyUnsupported => T("Use a letter, number, Space, F1–F24 or a navigation key.", "استخدم حرفاً أو رقماً أو Space أو F1–F24 أو زر تنقل.");
+    public string ShortcutUnavailable => T("Another app is using this shortcut. Choose another one.", "برنامج آخر يستخدم هذا الاختصار. اختر غيره.");
+    public string SaveFailed => T("Settings couldn't be saved.", "تعذّر حفظ الإعدادات.");
+    public string Saved => T("Saved.", "تم الحفظ.");
+    public string StartupBlockedByUser => T("Startup is turned off in Task Manager › Startup apps. Turn it on there.",
+                                            "التشغيل مع Windows معطّل من مدير المهام › تطبيقات بدء التشغيل. فعّله من هناك.");
+    public string StartupBlockedByPolicy => T("Your organization doesn't allow Maqloub to start with Windows.",
+                                              "مؤسستك لا تسمح بتشغيل مقلوب مع Windows.");
+    public string StartupFailed => T("Couldn't set Maqloub to start with Windows.", "تعذّر ضبط مقلوب ليعمل مع Windows.");
+
+    // Toasts
+    public string RunningToastTitle => T("Maqloub is running", "مقلوب يعمل");
+    public string RunningToastText(string shortcut) => T($"Select text and press {shortcut}. Maqloub is in the tray, next to the clock.",
+                                                          $"حدد نصاً واضغط {shortcut}. ستجد مقلوب بجانب الساعة.");
+    public string AdminToastTitle => T("Can't flip text here", "لا يمكن القلب هنا");
+    public string AdminToastText => T("This app runs as administrator, so Windows doesn't let Maqloub change its text.",
+                                      "هذا البرنامج يعمل كمسؤول، لذلك لا يسمح Windows لمقلوب بتعديل النص فيه.");
+    public string ShortcutLostToastTitle => T("Shortcut unavailable", "الاختصار غير متاح");
+    public string ShortcutLostToastText => T("Another app took Maqloub's shortcut. Open Maqloub to choose a new one.",
+                                             "برنامج آخر أخذ اختصار مقلوب. افتح مقلوب لتختار اختصاراً جديداً.");
+
+    // Tray menu
+    public string TraySettings => T("Settings", "الإعدادات");
+    public string TrayReset => T("Reset settings", "إعادة ضبط الإعدادات");
+    public string TrayExit => T("Exit Maqloub", "إغلاق مقلوب");
+}

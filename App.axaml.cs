@@ -2,10 +2,11 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Maqloub.ViewModels;
+using Maqloub.Services.Localization;
 using Maqloub.Views;
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Maqloub;
@@ -27,18 +28,16 @@ public partial class App : Application
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-            _mainWindow = new MainWindow
-            {
-                DataContext = new MainViewModel(),
-            };
+            _mainWindow = new MainWindow();
 
+            Loc.Instance.LanguageChanged += UpdateTrayMenu;
             _ = StartAsync(_mainWindow);
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static async Task StartAsync(MainWindow mainWindow)
+    private async Task StartAsync(MainWindow mainWindow)
     {
         var runInBackground = false;
 
@@ -51,8 +50,22 @@ public partial class App : Application
             Debug.WriteLine($"Startup failed: {exception}");
         }
 
+        UpdateTrayMenu();
+
         if (!runInBackground)
             mainWindow.ShowSettingsWindow();
+    }
+
+    private void UpdateTrayMenu()
+    {
+        var items = TrayIcon.GetIcons(this)?.FirstOrDefault()?.Menu?.Items.OfType<NativeMenuItem>().ToList();
+        if (items is not { Count: >= 3 })
+            return;
+
+        var s = Loc.Instance.S;
+        items[0].Header = s.TraySettings;
+        items[1].Header = s.TrayReset;
+        items[2].Header = s.TrayExit;
     }
 
     // Called when Maqloub is launched again while already running.
