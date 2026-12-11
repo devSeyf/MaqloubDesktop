@@ -1,0 +1,34 @@
+name: Bug report · مشكلة
+description: Something doesn't work as expected. · شيء لا يعمل كما يجب.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? · ماذا حدث؟
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: layouts
+    attributes:
+      label: Keyboard layouts · لغات الكيبورد
+      placeholder: e.g. Arabic (101) + US English
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App where it happened · البرنامج الذي حدثت فيه المشكلة
+      placeholder: e.g. Chrome, Word, WhatsApp, VS Code
+  - type: input
+    id: version
+    attributes:
+      label: Maqloub version and Windows version · إصدار مقلوب و Windows
+      placeholder: e.g. Maqloub 1.0.0, Windows 11 24H2
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional) · السجل (اختياري)
+      description: Settings → About → Open log. The log never contains the text you convert.
+      render: text

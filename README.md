@@ -41,6 +41,7 @@ After every flip:
 
 ## Install
 
+- **Website:** [devseyf.github.io/MaqloubDesktop](https://devseyf.github.io/MaqloubDesktop/) (try it in the browser).
 - **Microsoft Store:** coming soon.
 - **From source:** see [Build](#build) below.
 
