@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maqloub · Privacy Policy</title>
+  <meta name="description" content="Maqloub's privacy policy: it works fully offline and never collects or sends your text.">
+  <meta name="theme-color" content="#111115">
+  <link rel="icon" type="image/png" href="images/logo-128.png">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-page="privacy">
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="./">
+        <img src="images/logo-128.png" alt="" width="36" height="36">
+        <span data-i18n="name">Maqloub</span>
+      </a>
+      <div class="nav-actions">
+        <button class="lang-toggle" type="button" data-lang-toggle aria-label="Switch language">العربية</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="doc">
+    <div class="wrap narrow">
+      <p><a href="./" data-i18n="backHome">← Home</a></p>
+
+      <article data-only="en">
+        <h1>Privacy Policy</h1>
+        <p class="updated">Last updated: December 2026</p>
+        <p>Maqloub is a small Windows app that fixes text typed on the wrong keyboard layout.</p>
+
+        <h2>What Maqloub does with your data</h2>
+        <ul>
+          <li><b>Selected text and the clipboard.</b> When you press Maqloub's shortcut, it copies the text you selected, converts it, pastes the result, and then puts your previous clipboard content back. This happens only on your computer, only when you press the shortcut, and the text is never saved or sent anywhere.</li>
+          <li><b>Settings.</b> Your choices (keyboard layouts, shortcut, options, excluded apps) are stored in a file on your computer: <code>%APPDATA%\Maqloub\settings.json</code>.</li>
+          <li><b>Word counter.</b> Maqloub counts how many words you fixed (shown in its About section) in <code>%APPDATA%\Maqloub\usage.json</code>. Only numbers are stored, never the words.</li>
+          <li><b>Log file.</b> Technical messages (for example "shortcut registered") are written to <code>%LOCALAPPDATA%\Maqloub\logs</code> so you can send them if something goes wrong. The log never contains the text you convert.</li>
+          <li><b>Foreground app name.</b> To support the "excluded apps" list, Maqloub checks the name of the app in front (for example <code>game.exe</code>). This is never stored except in the list you create yourself.</li>
+        </ul>
+
+        <h2>What Maqloub does not do</h2>
+        <ul>
+          <li>It does not connect to the internet.</li>
+          <li>It does not collect analytics, telemetry, crash reports, or any personal information.</li>
+          <li>It does not log your keystrokes. It only reacts to its own shortcut.</li>
+          <li>It does not share anything with anyone.</li>
+        </ul>
+
+        <h2>Removing your data</h2>
+        <p>Uninstall Maqloub and delete the folders <code>%APPDATA%\Maqloub</code> and <code>%LOCALAPPDATA%\Maqloub</code>.</p>
+
+        <h2>This website</h2>
+        <p>This page is hosted on GitHub Pages. It uses no cookies, analytics or third-party scripts. It only remembers your language choice in your browser.</p>
+
+        <h2>Contact</h2>
+        <p>Questions? Open an issue at <a href="https://github.com/devSeyf/MaqloubDesktop/issues">github.com/devSeyf/MaqloubDesktop/issues</a>.</p>
+      </article>
+
+      <article data-only="ar">
+        <h1>سياسة الخصوصية</h1>
+        <p class="updated">آخر تحديث: ديسمبر 2026</p>
+        <p>مقلوب برنامج صغير لنظام Windows يصحّح النص المكتوب على لغة الكيبورد الغلط.</p>
+
+        <h2>ماذا يفعل مقلوب ببياناتك</h2>
+        <ul>
+          <li><b>النص المحدد والحافظة:</b> عند الضغط على اختصار مقلوب، ينسخ النص المحدد ويحوّله ويلصق النتيجة، ثم يعيد محتوى الحافظة السابق. يحدث هذا على جهازك فقط وعند ضغط الاختصار فقط، ولا يُحفظ النص ولا يُرسل إلى أي مكان.</li>
+          <li><b>الإعدادات:</b> تُحفظ اختياراتك (لغات الكيبورد، الاختصار، الخيارات، البرامج المستثناة) في ملف على جهازك: <code>%APPDATA%\Maqloub\settings.json</code>.</li>
+          <li><b>عدّاد الكلمات:</b> يعدّ مقلوب الكلمات التي صححتها (تظهر في قسم "حول مقلوب") في الملف <code>%APPDATA%\Maqloub\usage.json</code>. تُحفظ الأرقام فقط، وليس الكلمات.</li>
+          <li><b>ملف السجل:</b> تُكتب رسائل تقنية (مثل "تم تسجيل الاختصار") في <code>%LOCALAPPDATA%\Maqloub\logs</code> لترسلها إن حدثت مشكلة. لا يحتوي السجل أبداً على النص الذي تحوّله.</li>
+          <li><b>اسم البرنامج الأمامي:</b> لدعم قائمة البرامج المستثناة، يتحقق مقلوب من اسم البرنامج المفتوح في الواجهة (مثل <code>game.exe</code>)، ولا يُحفظ إلا في القائمة التي تنشئها بنفسك.</li>
+        </ul>
+
+        <h2>ما لا يفعله مقلوب</h2>
+        <ul>
+          <li>لا يتصل بالإنترنت.</li>
+          <li>لا يجمع أي إحصائيات أو بيانات استخدام أو تقارير أعطال أو معلومات شخصية.</li>
+          <li>لا يسجّل ما تكتبه، بل يستجيب لاختصاره فقط.</li>
+          <li>لا يشارك أي شيء مع أي جهة.</li>
+        </ul>
+
+        <h2>حذف بياناتك</h2>
+        <p>أزل تثبيت مقلوب واحذف المجلدين <code>%APPDATA%\Maqloub</code> و <code>%LOCALAPPDATA%\Maqloub</code>.</p>
+
+        <h2>هذا الموقع</h2>
+        <p>هذه الصفحة مستضافة على GitHub Pages، ولا تستخدم ملفات تعريف الارتباط (Cookies) ولا أدوات إحصاء ولا سكربتات من جهات أخرى. تحفظ فقط اختيارك للغة في متصفحك.</p>
+
+        <h2>التواصل</h2>
+        <p>لأي سؤال: <a href="https://github.com/devSeyf/MaqloubDesktop/issues">github.com/devSeyf/MaqloubDesktop/issues</a></p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>© 2026 daif</span>
+      <nav>
+        <a href="./">Maqloub</a>
+        <a href="https://github.com/devSeyf/MaqloubDesktop">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="assets/site.js"></script>
+</body>
+</html>

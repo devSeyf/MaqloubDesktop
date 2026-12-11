@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maqloub · Fix text typed on the wrong keyboard layout</title>
+  <meta name="description" content="Typed on the wrong keyboard layout? Select the text, press one shortcut, and Maqloub fixes it. Free Windows app for Arabic, English, Turkish, French and any two layouts.">
+  <meta name="theme-color" content="#111115">
+  <link rel="icon" type="image/png" href="images/logo-128.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Maqloub · مقلوب">
+  <meta property="og:description" content="Typed on the wrong keyboard layout? Select the text, press one shortcut, and it's fixed.">
+  <meta property="og:image" content="https://devseyf.github.io/MaqloubDesktop/store/images/store-1-en.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="./">
+        <img src="images/logo-128.png" alt="" width="36" height="36">
+        <span data-i18n="name">Maqloub</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features" data-i18n="navFeatures">Features</a>
+        <a href="#how" data-i18n="navHow">How it works</a>
+        <a href="#faq" data-i18n="navFaq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="lang-toggle" type="button" data-lang-toggle aria-label="Switch language">العربية</button>
+        <a class="icon-btn" href="https://github.com/devSeyf/MaqloubDesktop" aria-label="GitHub">
+          <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-text">
+          <p class="eyebrow" data-i18n="eyebrow">Free for Windows 10 and 11</p>
+          <h1 data-i18n="heroTitle">Typed on the wrong keyboard layout?</h1>
+          <p class="lead" data-i18n="heroLead">Select the text, press one shortcut, and Maqloub fixes it. Then it switches your keyboard to the right language so you can keep typing.</p>
+          <div class="cta">
+            <a class="btn btn-primary store-btn soon" href="https://apps.microsoft.com/detail/9N9MTCRVM8W6" data-store-link>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 6V5a4 4 0 0 1 8 0v1h4a1 1 0 0 1 1 1v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a1 1 0 0 1 1-1h4Zm2 0h4V5a2 2 0 0 0-4 0v1Zm-1 5h2.5v2.5H9V11Zm3.5 0H15v2.5h-2.5V11ZM9 14.5h2.5V17H9v-2.5Zm3.5 0H15V17h-2.5v-2.5Z"/></svg>
+              <span class="store-label" data-i18n="storeBtn">Get it from Microsoft Store</span>
+              <span class="soon-label" data-i18n="storeSoon">Coming soon to Microsoft Store</span>
+            </a>
+            <a class="btn btn-ghost" href="#try" data-i18n="tryBtn">Try it here</a>
+          </div>
+          <p class="meta" data-i18n="heroMeta">No account · No ads · Works offline</p>
+        </div>
+
+        <div class="demo" aria-hidden="true">
+          <div class="demo-window">
+            <div class="demo-bar"><span></span><span></span><span></span></div>
+            <div class="demo-body">
+              <div class="demo-line"><span class="demo-text" data-demo-text>lvpfh fhguhgl</span><span class="caret"></span></div>
+              <div class="demo-keys" data-demo-keys><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Space</kbd></div>
+            </div>
+          </div>
+          <div class="toast" data-demo-toast>
+            <img src="images/logo-128.png" alt="" width="28" height="28">
+            <div>
+              <strong data-i18n="toastTitle">Flipped to Arabic</strong>
+              <span data-i18n="toastBody">Keyboard switched too.</span>
+            </div>
+            <button type="button" tabindex="-1" data-i18n="undo">Undo</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section try" id="try">
+      <div class="wrap narrow">
+        <h2 data-i18n="tryTitle">Try it right here</h2>
+        <p class="section-lead" data-i18n="tryLead">Type with your keyboard on the wrong language, then press the button (or Ctrl + Shift + Space). This demo flips between English (US) and Arabic (101), the app works with any layouts you have.</p>
+        <div class="try-box">
+          <textarea id="try-input" rows="2" spellcheck="false" placeholder="lvpfh fhguhgl" data-i18n-placeholder="tryPlaceholder"></textarea>
+          <button class="btn btn-primary" type="button" id="try-flip">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 8h13l-3-3M20 16H7l3 3"/></svg>
+            <span data-i18n="flip">Flip</span>
+          </button>
+        </div>
+        <div class="examples">
+          <span data-i18n="examples">Examples:</span>
+          <button type="button" class="chip" data-example="lvpfh fhguhgl">lvpfh fhguhgl</button>
+          <button type="button" class="chip" data-example="اثممخ صخقمي" dir="rtl">اثممخ صخقمي</button>
+          <button type="button" class="chip" data-example="hELLO wORLD">hELLO wORLD</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <h2 data-i18n="featuresTitle">Everything you need, nothing you don't</h2>
+        <div class="features">
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h12"/></svg></div>
+            <h3 data-i18n="f1t">Any two layouts</h3>
+            <p data-i18n="f1d">Arabic, English, Turkish, French, Russian, Hebrew, Persian and more. Whatever you installed in Windows.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/></svg></div>
+            <h3 data-i18n="f2t">Switches the keyboard</h3>
+            <p data-i18n="f2d">After fixing the text, Maqloub changes your keyboard to the right language so you keep typing.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M4 12h12M12 8l4 4-4 4M20 5v14"/></svg></div>
+            <h3 data-i18n="f3t">No selection needed</h3>
+            <p data-i18n="f3d">Nothing selected? It fixes the wrongly typed words at the end of the line.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></div>
+            <h3 data-i18n="f4t">Undo anytime</h3>
+            <p data-i18n="f4d">A small Undo button after every flip, or press the shortcut again to get the original back.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 4 6 18M12 4l6 14M8.5 13h7"/></svg></div>
+            <h3 data-i18n="f5t">Caps Lock fixes</h3>
+            <p data-i18n="f5d"><code>hELLO wORLD</code> becomes <code>Hello World</code>, and Caps Lock is turned off.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg></div>
+            <h3 data-i18n="f6t">Excluded apps</h3>
+            <p data-i18n="f6d">Turn the shortcut off inside games or apps that need the same keys.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c0 3-2 6-6 8M13 21l4-10 4 10M14.5 18h5"/></svg></div>
+            <h3 data-i18n="f7t">Arabic and English</h3>
+            <p data-i18n="f7d">The whole app is available in both languages, with a proper right-to-left layout.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+            <h3 data-i18n="f8t">Private by design</h3>
+            <p data-i18n="f8d">Works fully offline. No account, no analytics, and your text never leaves your PC.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="how">
+      <div class="wrap">
+        <h2 data-i18n="howTitle">How it works</h2>
+        <div class="steps">
+          <div class="step">
+            <span class="step-num">1</span>
+            <h3 data-i18n="s1t">Set it up once</h3>
+            <p data-i18n="s1d">Pick your two keyboard layouts and a shortcut, then press Save. Maqloub waits quietly next to the clock.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">2</span>
+            <h3 data-i18n="s2t">Select the text</h3>
+            <p data-i18n="s2d">In any app: the browser, Word, WhatsApp, your code editor. Or select nothing to fix the end of the line.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">3</span>
+            <h3 data-i18n="s3t">Press the shortcut</h3>
+            <p data-i18n="s3d">Ctrl + Shift + Space by default. The text is fixed and the keyboard is on the right language.</p>
+          </div>
+        </div>
+        <div class="shots">
+          <figure>
+            <img src="images/settings-en.png" alt="Maqloub settings window" data-shot-en="images/settings-en.png" data-shot-ar="images/settings-ar.png" loading="lazy" width="500" height="840">
+            <figcaption data-i18n="shot1">The settings window</figcaption>
+          </figure>
+          <figure>
+            <img src="images/undo-toast.png" alt="Notification with an Undo button" loading="lazy" width="360" height="82">
+            <figcaption data-i18n="shot2">After every flip</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="wrap narrow">
+        <h2 data-i18n="faqTitle">Questions</h2>
+        <details>
+          <summary data-i18n="q1">Is it a translator?</summary>
+          <p data-i18n="a1">No. It fixes keyboard-layout mistakes: <code>lvpfh</code> typed on an English keyboard becomes <b>مرحبا</b>, because those are the same keys on the Arabic keyboard.</p>
+        </details>
+        <details>
+          <summary data-i18n="q2">Does it send my text anywhere?</summary>
+          <p data-i18n="a2">No. Maqloub never connects to the internet. It only reacts to its own shortcut and does not log what you type. Read the <a href="privacy.html">privacy policy</a>.</p>
+        </details>
+        <details>
+          <summary data-i18n="q3">Why doesn't it work in some apps?</summary>
+          <p data-i18n="a3">Windows doesn't let normal apps change text inside apps running as administrator. Maqloub shows a short message when that happens instead of failing silently.</p>
+        </details>
+        <details>
+          <summary data-i18n="q4">Which languages does it support?</summary>
+          <p data-i18n="a4">Any two keyboard layouts installed in Windows, plus an optional third one. Add layouts in Settings → Time &amp; language → Language &amp; region.</p>
+        </details>
+        <details>
+          <summary data-i18n="q5">Is it free?</summary>
+          <p data-i18n="a5">Yes, free and open source. The code is on <a href="https://github.com/devSeyf/MaqloubDesktop">GitHub</a>.</p>
+        </details>
+        <details>
+          <summary data-i18n="q6">I found a problem or have an idea.</summary>
+          <p data-i18n="a6">Please <a href="https://github.com/devSeyf/MaqloubDesktop/issues/new/choose">open an issue</a> on GitHub. Maqloub's log (Settings → About → Open log) helps a lot and never contains your text.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="section final">
+      <div class="wrap narrow center">
+        <img src="images/logo-128.png" alt="" width="96" height="96">
+        <h2 data-i18n="finalTitle">Stop retyping. Flip it.</h2>
+        <a class="btn btn-primary store-btn soon" href="https://apps.microsoft.com/detail/9N9MTCRVM8W6" data-store-link>
+          <span class="store-label" data-i18n="storeBtn">Get it from Microsoft Store</span>
+          <span class="soon-label" data-i18n="storeSoon">Coming soon to Microsoft Store</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>© 2026 daif</span>
+      <nav>
+        <a href="privacy.html" data-i18n="privacy">Privacy</a>
+        <a href="https://github.com/devSeyf/MaqloubDesktop">GitHub</a>
+        <a href="https://github.com/devSeyf/MaqloubDesktop/issues/new/choose" data-i18n="feedback">Feedback</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="assets/site.js"></script>
+</body>
+</html>
