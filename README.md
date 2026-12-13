@@ -42,7 +42,7 @@ After every flip:
 ## Install
 
 - **Website:** [devseyf.github.io/MaqloubDesktop](https://devseyf.github.io/MaqloubDesktop/) (try it in the browser).
-- **Microsoft Store:** coming soon.
+- **Microsoft Store:** [Get Maqloub](https://apps.microsoft.com/detail/9N9MTCRVM8W6) (free).
 - **From source:** see [Build](#build) below.
 
 Maqloub needs Windows 10 (1809) or later and at least two keyboard layouts (Settings → Time & language → Language & region).
