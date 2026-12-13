@@ -1,7 +1,7 @@
 // Maqloub site: language switch, the "Try it" converter and the hero demo.
 (() => {
-  // Flip to true once the app is live on the Microsoft Store.
-  const STORE_LIVE = false;
+  // The app is live on the Microsoft Store.
+  const STORE_LIVE = true;
 
   /* ---------- Translations ---------- */
   const ar = {
